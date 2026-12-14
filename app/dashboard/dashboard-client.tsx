@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { saveAttachments, supportsSavePicker } from '@/lib/save-files'
+import DownloadDialog from '@/components/download-dialog'
 
 type Settings = { recipientEmail: string }
 type GoogleStatus = { configured: boolean; connected: boolean; googleEmail: string | null }
@@ -293,9 +294,12 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-display font-bold tracking-tight">Dashboard</h1>
-        <p className="text-muted-foreground mt-1">Attach files here, mail them, and save the replies straight to your computer.</p>
+      <div className="flex items-start justify-between gap-4 flex-wrap">
+        <div>
+          <h1 className="text-3xl font-display font-bold tracking-tight">Dashboard</h1>
+          <p className="text-muted-foreground mt-1">Attach files here, mail them, and save the replies straight to your computer.</p>
+        </div>
+        <DownloadDialog />
       </div>
 
       {/* Google connection card */}

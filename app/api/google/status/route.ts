@@ -14,5 +14,6 @@ export async function GET() {
     configured: googleConfigured(),
     connected: Boolean(account?.refreshToken),
     googleEmail: account?.googleEmail ?? null,
+    needsReconnect: Boolean(account?.needsReconnect),
   })
 }

@@ -20,11 +20,14 @@ export default async function DashboardPage() {
       <DashboardClient
         initialSettings={{
           recipientEmail: settings.recipientEmail,
+          sendDelayMs: settings.sendDelayMs,
+          dailySendCap: settings.dailySendCap,
         }}
         googleStatus={{
           configured: googleConfigured(),
           connected: Boolean(googleAccount?.refreshToken),
           googleEmail: googleAccount?.googleEmail ?? null,
+          needsReconnect: Boolean(googleAccount?.needsReconnect),
         }}
       />
     </AppShell>

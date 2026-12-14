@@ -8,14 +8,13 @@ import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import {
   Send, Inbox, Link2, Unlink, CheckCircle2, XCircle, Loader2, RefreshCcw,
-  AtSign, FileText, Activity, Trash2, AlertTriangle, UploadCloud, X,
+  AtSign, FileText, Activity, Trash2, AlertTriangle, UploadCloud, X, Timer, Gauge, UserRoundCog,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { saveAttachments, supportsSavePicker } from '@/lib/save-files'
-import DownloadDialog from '@/components/download-dialog'
 
-type Settings = { recipientEmail: string }
-type GoogleStatus = { configured: boolean; connected: boolean; googleEmail: string | null }
+type Settings = { recipientEmail: string; sendDelayMs: number; dailySendCap: number }
+type GoogleStatus = { configured: boolean; connected: boolean; googleEmail: string | null; needsReconnect: boolean }
 type ActivityLog = {
   id: string
   action: string
@@ -36,13 +35,33 @@ type Attachment = {
 }
 
 const MAX_FILE_BYTES = 18 * 1024 * 1024
-const MAX_FILES = 20
+const MAX_FILES = 100
+const BATCH_MAX_FILES = 10
+const BATCH_MAX_BYTES = 20 * 1024 * 1024
 
 function formatSize(bytes: number): string {
   if (!bytes) return '0 B'
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+}
+
+function makeBatches(files: File[]): File[][] {
+  const batches: File[][] = []
+  let current: File[] = []
+  let bytes = 0
+  for (const f of files) {
+    const wouldExceed = current.length >= BATCH_MAX_FILES || (bytes + f.size > BATCH_MAX_BYTES && current.length > 0)
+    if (wouldExceed) {
+      batches.push(current)
+      current = []
+      bytes = 0
+    }
+    current.push(f)
+    bytes += f.size
+  }
+  if (current.length > 0) batches.push(current)
+  return batches
 }
 
 export default function DashboardClient({ initialSettings, googleStatus: initialStatus }: { initialSettings: Settings; googleStatus: GoogleStatus }) {
@@ -52,6 +71,7 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
   const [checking, setChecking] = useState(false)
   const [connecting, setConnecting] = useState(false)
   const [statusText, setStatusText] = useState<string>('')
+  const [progress, setProgress] = useState<{ batch: number; totalBatches: number; sent: number; failed: number; total: number } | null>(null)
   const [logs, setLogs] = useState<ActivityLog[]>([])
   const [logsLoading, setLogsLoading] = useState(false)
   const [files, setFiles] = useState<File[]>([])
@@ -69,7 +89,14 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
     try {
       const r = await fetch('/api/google/status', { cache: 'no-store' })
       const d = await r.json().catch(() => ({}))
-      if (r.ok) setGoogleStatus({ configured: Boolean(d?.configured), connected: Boolean(d?.connected), googleEmail: d?.googleEmail ?? null })
+      if (r.ok) {
+        setGoogleStatus({
+          configured: Boolean(d?.configured),
+          connected: Boolean(d?.connected),
+          googleEmail: d?.googleEmail ?? null,
+          needsReconnect: Boolean(d?.needsReconnect),
+        })
+      }
     } catch {}
   }, [])
 
@@ -174,37 +201,67 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
       toast.error('Choose at least one file')
       return
     }
-    setSending(true)
-    setStatusText(`Sending ${files.length} file(s) to ${settings.recipientEmail}...`)
-    try {
-      const form = new FormData()
-      for (const f of files) form.append('files', f)
 
-      const r = await fetch('/api/send-files', { method: 'POST', body: form })
-      const d = await r.json().catch(() => ({}))
-      if (!r.ok) {
-        toast.error(d?.error ?? 'Send failed')
-        setStatusText('')
-        return
+    const batches = makeBatches(files)
+    setSending(true)
+    setProgress({ batch: 0, totalBatches: batches.length, sent: 0, failed: 0, total: files.length })
+    setStatusText(`Sending ${files.length} file(s) in ${batches.length} batch(es) to ${settings.recipientEmail}...`)
+
+    let sent = 0
+    let failed = 0
+    let skipped = 0
+    const failedNames = new Set<string>()
+    let aborted: string | null = null
+
+    try {
+      for (let i = 0; i < batches.length; i += 1) {
+        const batch = batches[i]
+        setProgress({ batch: i + 1, totalBatches: batches.length, sent, failed, total: files.length })
+        setStatusText(`Sending batch ${i + 1} of ${batches.length} — ${sent + failed} of ${files.length} files done`)
+
+        const form = new FormData()
+        for (const f of batch) form.append('files', f)
+
+        const r = await fetch('/api/send-files', { method: 'POST', body: form })
+        const d = await r.json().catch(() => ({}))
+
+        if (!r.ok) {
+          if (d?.needsReconnect) {
+            setGoogleStatus((prev) => ({ ...prev, needsReconnect: true }))
+          }
+          aborted = d?.error ?? `Send failed (${r.status})`
+          for (const f of batch) failedNames.add(f.name)
+          failed += batch.length
+          break
+        }
+
+        sent += Number(d?.sent ?? 0)
+        failed += Number(d?.failed ?? 0)
+        skipped += Number(d?.skipped ?? 0)
+        for (const item of Array.isArray(d?.results) ? d.results : []) {
+          if (!item?.ok) failedNames.add(item?.name)
+        }
       }
 
-      const failedNames = new Set<string>(
-        (Array.isArray(d?.results) ? d.results : []).filter((x: any) => !x?.ok).map((x: any) => x?.name),
-      )
       setFiles((prev) => prev.filter((f) => failedNames.has(f.name)))
 
-      if ((d?.sent ?? 0) > 0) {
-        toast.success(`Sent ${d?.sent ?? 0} of ${d?.total ?? 0} file(s)${d?.failed ? `, ${d.failed} failed` : ''}`)
+      if (aborted) {
+        toast.error(aborted)
+        setStatusText(`Stopped. Sent ${sent} · Failed ${failed}`)
+      } else if (sent > 0) {
+        toast.success(`Sent ${sent} of ${files.length} file(s)${failed ? `, ${failed} failed` : ''}${skipped ? `, ${skipped} skipped` : ''}`)
+        setStatusText(`Done. Sent ${sent} · Failed ${failed}${skipped ? ` · Skipped ${skipped}` : ''}`)
       } else {
-        toast.error(`Nothing was sent${d?.failed ? ` (${d.failed} failed)` : ''}`)
+        toast.error(`Nothing was sent${failed ? ` (${failed} failed)` : ''}`)
+        setStatusText(`Done. Sent 0 · Failed ${failed}`)
       }
-      setStatusText(`Done. Sent ${d?.sent ?? 0} · Failed ${d?.failed ?? 0}`)
       refreshLogs()
     } catch (e: any) {
       toast.error(e?.message ?? 'Network error')
       setStatusText('')
     } finally {
       setSending(false)
+      setProgress(null)
     }
   }
 
@@ -219,6 +276,7 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
       const r = await fetch('/api/check-responses', { method: 'POST' })
       const d = await r.json().catch(() => ({}))
       if (!r.ok) {
+        if (d?.needsReconnect) setGoogleStatus((prev) => ({ ...prev, needsReconnect: true }))
         toast.error(d?.error ?? 'Check failed')
         setStatusText('')
         return
@@ -294,13 +352,26 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
 
   return (
     <div className="space-y-6">
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div>
-          <h1 className="text-3xl font-display font-bold tracking-tight">Dashboard</h1>
-          <p className="text-muted-foreground mt-1">Attach files here, mail them, and save the replies straight to your computer.</p>
-        </div>
-        <DownloadDialog />
+      <div>
+        <h1 className="text-3xl font-display font-bold tracking-tight">Dashboard</h1>
+        <p className="text-muted-foreground mt-1">Attach files here, mail them, and save the replies straight to your computer.</p>
       </div>
+
+      {googleStatus.needsReconnect && (
+        <div className="rounded-md bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 p-4 flex items-start gap-3">
+          <AlertTriangle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+          <div className="flex-1">
+            <p className="text-sm font-medium text-red-900 dark:text-red-200">Google access expired</p>
+            <p className="text-xs text-red-800 dark:text-red-300 mt-0.5">
+              Google revokes refresh tokens after 7 days while the OAuth app is in Testing mode. Reconnect to continue.
+            </p>
+          </div>
+          <Button size="sm" onClick={connectGoogle} disabled={connecting}>
+            {connecting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Link2 className="w-4 h-4" />}
+            Reconnect Google
+          </Button>
+        </div>
+      )}
 
       {/* Google connection card */}
       <Card>
@@ -325,9 +396,15 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
             </div>
             <div className="flex items-center gap-2">
               {googleStatus.connected ? (
-                <Button variant="outline" size="sm" onClick={disconnectGoogle}>
-                  <Unlink className="w-4 h-4" /> Disconnect
-                </Button>
+                <>
+                  <Button variant="outline" size="sm" onClick={connectGoogle} disabled={connecting}>
+                    {connecting ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserRoundCog className="w-4 h-4" />}
+                    Switch account
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={disconnectGoogle}>
+                    <Unlink className="w-4 h-4" /> Disconnect
+                  </Button>
+                </>
               ) : (
                 <Button size="sm" onClick={connectGoogle} disabled={connecting || !googleStatus.configured}>
                   {connecting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Link2 className="w-4 h-4" />}
@@ -349,6 +426,8 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
       {/* Config summary */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <InfoCard icon={<AtSign className="w-5 h-5" />} label="Recipient email" value={settings.recipientEmail} />
+        <InfoCard icon={<Timer className="w-5 h-5" />} label="Delay between emails" value={`${settings.sendDelayMs ?? 2000} ms`} />
+        <InfoCard icon={<Gauge className="w-5 h-5" />} label="Daily send cap" value={`${settings.dailySendCap ?? 400} / 24h`} />
       </div>
 
       {/* Send */}
@@ -389,7 +468,7 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
           />
 
           {files.length > 0 && (
-            <ul className="divide-y rounded-md border">
+            <ul className="divide-y rounded-md border max-h-72 overflow-y-auto">
               {files.map((f, i) => (
                 <li key={`${f.name}-${f.size}-${i}`} className="flex items-center gap-3 px-3 py-2">
                   <FileText className="w-4 h-4 text-muted-foreground shrink-0" />
@@ -417,7 +496,22 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
               <span className="text-xs text-muted-foreground">{formatSize(totalSize)} total</span>
             )}
           </div>
-          <p className="text-xs text-muted-foreground">One email per file, no subject, no body.</p>
+          {progress && (
+            <div className="space-y-1">
+              <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
+                <div
+                  className="h-full bg-primary transition-all"
+                  style={{ width: `${Math.round(((progress.sent + progress.failed) / Math.max(1, progress.total)) * 100)}%` }}
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Batch {progress.batch} of {progress.totalBatches} · {progress.sent + progress.failed} of {progress.total} files processed
+              </p>
+            </div>
+          )}
+          <p className="text-xs text-muted-foreground">
+            One email per file, no subject, no body. Sends are spaced {settings.sendDelayMs ?? 2000} ms apart to avoid spam filtering.
+          </p>
         </CardContent>
       </Card>
 

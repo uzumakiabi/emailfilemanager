@@ -71,6 +71,7 @@ export async function GET(req: NextRequest) {
         ...(data.refreshToken ? { refreshToken: data.refreshToken } : {}),
         tokenExpiry: data.tokenExpiry ?? undefined,
         scopes: data.scopes ?? undefined,
+        needsReconnect: false,
       },
     })
 

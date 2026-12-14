@@ -21,6 +21,8 @@ export async function PUT(req: NextRequest) {
 
   const body = await req.json().catch(() => ({}))
   const recipientEmail = typeof body?.recipientEmail === 'string' ? body.recipientEmail.trim() : undefined
+  const sendDelayMs = Number.isFinite(Number(body?.sendDelayMs)) ? Math.max(0, Math.min(60_000, Math.trunc(Number(body.sendDelayMs)))) : undefined
+  const dailySendCap = Number.isFinite(Number(body?.dailySendCap)) ? Math.max(1, Math.min(2000, Math.trunc(Number(body.dailySendCap)))) : undefined
 
   if (recipientEmail === '') {
     return NextResponse.json({ error: 'Recipient email cannot be empty' }, { status: 400 })
@@ -31,9 +33,13 @@ export async function PUT(req: NextRequest) {
     create: {
       userId,
       recipientEmail: recipientEmail ?? 'celaplata@ujp.gov.mk',
+      ...(sendDelayMs !== undefined ? { sendDelayMs } : {}),
+      ...(dailySendCap !== undefined ? { dailySendCap } : {}),
     },
     update: {
       ...(recipientEmail !== undefined ? { recipientEmail } : {}),
+      ...(sendDelayMs !== undefined ? { sendDelayMs } : {}),
+      ...(dailySendCap !== undefined ? { dailySendCap } : {}),
     },
   })
   return NextResponse.json({ settings })

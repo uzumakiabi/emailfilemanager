@@ -29,10 +29,10 @@ export function googleConfigured(): boolean {
 
 export async function getAuthorizedClient(userId: string) {
   const oauth2 = getOAuthClient()
-  if (!oauth2) return { oauth2: null, account: null, error: 'Google OAuth is not configured. Please set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.' as string | null }
+  if (!oauth2) return { oauth2: null, account: null, error: 'Google OAuth is not configured. Please set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.' as string | null, needsReconnect: false }
   const account = await prisma.googleAccount.findUnique({ where: { userId } })
   if (!account?.refreshToken) {
-    return { oauth2: null, account: null, error: 'Google account is not connected. Click "Connect Google" to authorize.' }
+    return { oauth2: null, account: null, error: 'Google account is not connected. Click "Connect Google" to authorize.', needsReconnect: true }
   }
   oauth2.setCredentials({
     access_token: account.accessToken ?? undefined,
@@ -50,13 +50,25 @@ export async function getAuthorizedClient(userId: string) {
         data: {
           accessToken: credentials.access_token ?? account.accessToken,
           tokenExpiry: credentials.expiry_date ? new Date(credentials.expiry_date) : account.tokenExpiry,
+          needsReconnect: false,
         },
       })
       oauth2.setCredentials(credentials)
     }
   } catch (e: any) {
-    return { oauth2: null, account: null, error: `Failed to refresh Google access token: ${e?.message ?? 'unknown error'}` }
+    const message = String(e?.message ?? '')
+    const revoked = /invalid_grant|invalid_request|token has been expired or revoked/i.test(message)
+    if (revoked) {
+      await prisma.googleAccount.update({ where: { userId }, data: { needsReconnect: true } }).catch(() => {})
+      return {
+        oauth2: null,
+        account,
+        error: 'Google access expired or was revoked. Click "Reconnect Google" to authorize again.',
+        needsReconnect: true,
+      }
+    }
+    return { oauth2: null, account, error: `Failed to refresh Google access token: ${message || 'unknown error'}`, needsReconnect: false }
   }
 
-  return { oauth2, account, error: null }
+  return { oauth2, account, error: null, needsReconnect: false }
 }

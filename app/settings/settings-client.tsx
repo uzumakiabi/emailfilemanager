@@ -6,16 +6,20 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { toast } from 'sonner'
-import { Loader2, Save, AtSign, RotateCcw } from 'lucide-react'
+import { Loader2, Save, AtSign, RotateCcw, Timer, Gauge } from 'lucide-react'
 
-type Settings = { recipientEmail: string }
+type Settings = { recipientEmail: string; sendDelayMs: number; dailySendCap: number }
 
 const DEFAULTS: Settings = {
   recipientEmail: 'celaplata@ujp.gov.mk',
+  sendDelayMs: 2000,
+  dailySendCap: 400,
 }
 
 export default function SettingsClient({ initialSettings }: { initialSettings: Settings }) {
   const [recipientEmail, setRecipientEmail] = useState(initialSettings.recipientEmail)
+  const [sendDelayMs, setSendDelayMs] = useState(String(initialSettings.sendDelayMs ?? DEFAULTS.sendDelayMs))
+  const [dailySendCap, setDailySendCap] = useState(String(initialSettings.dailySendCap ?? DEFAULTS.dailySendCap))
   const [saving, setSaving] = useState(false)
 
   const handleSave = async (e: React.FormEvent) => {
@@ -25,7 +29,11 @@ export default function SettingsClient({ initialSettings }: { initialSettings: S
       const r = await fetch('/api/settings', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ recipientEmail: recipientEmail.trim() }),
+        body: JSON.stringify({
+          recipientEmail: recipientEmail.trim(),
+          sendDelayMs: Number(sendDelayMs),
+          dailySendCap: Number(dailySendCap),
+        }),
       })
       const d = await r.json().catch(() => ({}))
       if (!r.ok) {
@@ -42,13 +50,15 @@ export default function SettingsClient({ initialSettings }: { initialSettings: S
 
   const resetDefaults = () => {
     setRecipientEmail(DEFAULTS.recipientEmail)
+    setSendDelayMs(String(DEFAULTS.sendDelayMs))
+    setDailySendCap(String(DEFAULTS.dailySendCap))
   }
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl font-display font-bold tracking-tight">Settings</h1>
-        <p className="text-muted-foreground mt-1">Configure the recipient email for this workflow.</p>
+        <p className="text-muted-foreground mt-1">Configure the recipient email and how fast files are sent.</p>
       </div>
 
       <Card>
@@ -68,6 +78,28 @@ export default function SettingsClient({ initialSettings }: { initialSettings: S
               placeholder="celaplata@ujp.gov.mk"
               type="email"
             />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Field
+                id="sendDelayMs"
+                label="Delay between emails (ms)"
+                help="Spacing between sends so the provider does not treat a burst as spam. 2000 is a safe default."
+                icon={<Timer className="w-4 h-4" />}
+                value={sendDelayMs}
+                onChange={setSendDelayMs}
+                placeholder="2000"
+                type="number"
+              />
+              <Field
+                id="dailySendCap"
+                label="Daily send cap"
+                help="Maximum emails in a rolling 24 hours. Gmail free accounts allow 500."
+                icon={<Gauge className="w-4 h-4" />}
+                value={dailySendCap}
+                onChange={setDailySendCap}
+                placeholder="400"
+                type="number"
+              />
+            </div>
             <div className="flex items-center gap-2 pt-2">
               <Button type="submit" disabled={saving}>
                 {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}

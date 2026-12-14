@@ -30,8 +30,8 @@ export async function POST(req: NextRequest) {
   const userId = await getCurrentUserId()
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const { oauth2, error } = await getAuthorizedClient(userId)
-  if (!oauth2) return NextResponse.json({ error: error ?? 'Auth error' }, { status: 400 })
+  const { oauth2, error, needsReconnect } = await getAuthorizedClient(userId)
+  if (!oauth2) return NextResponse.json({ error: error ?? 'Auth error', needsReconnect: Boolean(needsReconnect) }, { status: 400 })
 
   const body = await req.json().catch(() => ({}))
   const items: MarkItem[] = Array.isArray(body?.items)

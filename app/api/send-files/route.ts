@@ -8,7 +8,19 @@ export const dynamic = 'force-dynamic'
 export const maxDuration = 300
 
 const MAX_FILE_BYTES = 18 * 1024 * 1024
-const MAX_FILES = 20
+const MAX_FILES = 100
+const DEFAULT_SEND_DELAY_MS = 2000
+const DEFAULT_DAILY_CAP = 400
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+function isRateLimit(e: any): boolean {
+  const status = Number(e?.code ?? e?.response?.status ?? 0)
+  const message = String(e?.message ?? '')
+  return status === 429 || /rate limit|too many|quota/i.test(message)
+}
 
 function base64Url(input: Buffer | string): string {
   const b = Buffer.isBuffer(input) ? input : Buffer.from(input)
@@ -55,8 +67,8 @@ export async function POST(req: NextRequest) {
   const userId = await getCurrentUserId()
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const { oauth2, account, error } = await getAuthorizedClient(userId)
-  if (!oauth2) return NextResponse.json({ error: error ?? 'Auth error' }, { status: 400 })
+  const { oauth2, account, error, needsReconnect } = await getAuthorizedClient(userId)
+  if (!oauth2) return NextResponse.json({ error: error ?? 'Auth error', needsReconnect: Boolean(needsReconnect) }, { status: 400 })
 
   let settings = await prisma.settings.findUnique({ where: { userId } })
   if (!settings) settings = await prisma.settings.create({ data: { userId } })
@@ -83,12 +95,42 @@ export async function POST(req: NextRequest) {
   try {
     const gmail = google.gmail({ version: 'v1', auth: oauth2 })
 
+    const sendDelayMs = Math.max(0, settings.sendDelayMs ?? DEFAULT_SEND_DELAY_MS)
+    const dailyCap = Math.max(1, settings.dailySendCap ?? DEFAULT_DAILY_CAP)
+
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000)
+    const sentLast24h = await prisma.activityLog.count({
+      where: { userId, action: 'SEND_FILE', status: 'SUCCESS', createdAt: { gte: since } },
+    })
+    const remaining = dailyCap - sentLast24h
+    if (remaining <= 0) {
+      return NextResponse.json(
+        {
+          error: `Daily send limit reached (${sentLast24h}/${dailyCap} in the last 24 hours). Try again later or raise the limit in Settings.`,
+          sent: 0,
+          failed: 0,
+          total: uploads.length,
+          dailyCap,
+          sentLast24h,
+        },
+        { status: 429 },
+      )
+    }
+
     let sent = 0
     let failed = 0
+    let skipped = 0
     const results: Array<{ name: string; ok: boolean; error?: string }> = []
 
     for (const upload of uploads) {
       const fileName = upload.name || 'file'
+
+      if (sent >= remaining) {
+        skipped += 1
+        results.push({ name: fileName, ok: false, error: `Skipped: daily limit of ${dailyCap} reached` })
+        continue
+      }
+
       try {
         if (upload.size > MAX_FILE_BYTES) {
           throw new Error(`File is ${(upload.size / 1024 / 1024).toFixed(1)} MB, over the ${MAX_FILE_BYTES / 1024 / 1024} MB email limit`)
@@ -102,13 +144,32 @@ export async function POST(req: NextRequest) {
           mimeType: upload.type || 'application/octet-stream',
           fileContent: content,
         })
-        await gmail.users.messages.send({ userId: 'me', requestBody: { raw: base64Url(raw) } })
+
+        let attempt = 0
+        for (;;) {
+          try {
+            await gmail.users.messages.send({ userId: 'me', requestBody: { raw: base64Url(raw) } })
+            break
+          } catch (sendErr: any) {
+            if (isRateLimit(sendErr) && attempt < 3) {
+              await sleep(1000 * Math.pow(2, attempt))
+              attempt += 1
+              continue
+            }
+            throw sendErr
+          }
+        }
 
         sent += 1
         results.push({ name: fileName, ok: true })
         await prisma.activityLog.create({
           data: { userId, action: 'SEND_FILE', fileName, recipient, status: 'SUCCESS', message: `Sent to ${recipient}` },
         })
+
+        // Space out sends so the provider does not treat the burst as spam.
+        if (sendDelayMs > 0) {
+          await sleep(sendDelayMs + Math.floor(Math.random() * 1000))
+        }
       } catch (e: any) {
         failed += 1
         results.push({ name: fileName, ok: false, error: e?.message ?? 'unknown error' })
@@ -118,7 +179,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    return NextResponse.json({ sent, failed, total: uploads.length, recipient, results })
+    return NextResponse.json({ sent, failed, skipped, total: uploads.length, recipient, dailyCap, sentLast24h, results })
   } catch (e: any) {
     await prisma.activityLog.create({
       data: { userId, action: 'ERROR', status: 'FAILED', message: `Send files error: ${e?.message ?? 'unknown'}` },

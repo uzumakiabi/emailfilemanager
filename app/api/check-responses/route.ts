@@ -43,8 +43,8 @@ export async function POST() {
   const userId = await getCurrentUserId()
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const { oauth2, error } = await getAuthorizedClient(userId)
-  if (!oauth2) return NextResponse.json({ error: error ?? 'Auth error' }, { status: 400 })
+  const { oauth2, error, needsReconnect } = await getAuthorizedClient(userId)
+  if (!oauth2) return NextResponse.json({ error: error ?? 'Auth error', needsReconnect: Boolean(needsReconnect) }, { status: 400 })
 
   let settings = await prisma.settings.findUnique({ where: { userId } })
   if (!settings) settings = await prisma.settings.create({ data: { userId } })

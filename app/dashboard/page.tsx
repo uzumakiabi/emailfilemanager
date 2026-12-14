@@ -19,8 +19,6 @@ export default async function DashboardPage() {
     <AppShell>
       <DashboardClient
         initialSettings={{
-          sourceFolder: settings.sourceFolder,
-          destinationFolder: settings.destinationFolder,
           recipientEmail: settings.recipientEmail,
         }}
         googleStatus={{

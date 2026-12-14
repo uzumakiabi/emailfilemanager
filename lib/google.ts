@@ -2,7 +2,6 @@ import { google } from 'googleapis'
 import { prisma } from './db'
 
 export const GOOGLE_SCOPES = [
-  'https://www.googleapis.com/auth/drive',
   'https://www.googleapis.com/auth/gmail.send',
   'https://www.googleapis.com/auth/gmail.readonly',
   'https://www.googleapis.com/auth/gmail.modify',
@@ -60,20 +59,4 @@ export async function getAuthorizedClient(userId: string) {
   }
 
   return { oauth2, account, error: null }
-}
-
-export async function findOrCreateFolder(drive: any, folderName: string): Promise<string | null> {
-  try {
-    const q = `mimeType = 'application/vnd.google-apps.folder' and name = '${folderName.replace(/'/g, "\\'")}' and trashed = false`
-    const res = await drive.files.list({ q, fields: 'files(id, name)', pageSize: 10, spaces: 'drive' })
-    const existing = res?.data?.files?.[0]
-    if (existing?.id) return existing.id
-    const created = await drive.files.create({
-      requestBody: { name: folderName, mimeType: 'application/vnd.google-apps.folder' },
-      fields: 'id',
-    })
-    return created?.data?.id ?? null
-  } catch {
-    return null
-  }
 }

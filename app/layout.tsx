@@ -15,14 +15,14 @@ export const dynamic = 'force-dynamic'
 export const metadata = {
   metadataBase: new URL(process.env.NEXTAUTH_URL ?? 'http://localhost:3000'),
   title: 'Email File Manager',
-  description: 'Send Google Drive files via Gmail and receive responses automatically.',
+  description: 'Attach files, send them via Gmail and save the responses straight to your computer.',
   icons: {
     icon: '/favicon.svg',
     shortcut: '/favicon.svg',
   },
   openGraph: {
     title: 'Email File Manager',
-    description: 'Send Google Drive files via Gmail and receive responses automatically.',
+    description: 'Attach files, send them via Gmail and save the responses straight to your computer.',
     images: ['/og-image.png'],
   },
 }

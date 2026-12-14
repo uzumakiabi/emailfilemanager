@@ -17,8 +17,6 @@ export default async function SettingsPage() {
     <AppShell>
       <SettingsClient
         initialSettings={{
-          sourceFolder: settings.sourceFolder,
-          destinationFolder: settings.destinationFolder,
           recipientEmail: settings.recipientEmail,
         }}
       />

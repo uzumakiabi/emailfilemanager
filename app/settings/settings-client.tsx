@@ -6,19 +6,15 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { toast } from 'sonner'
-import { Loader2, Save, FolderOpen, FolderDown, AtSign, RotateCcw } from 'lucide-react'
+import { Loader2, Save, AtSign, RotateCcw } from 'lucide-react'
 
-type Settings = { sourceFolder: string; destinationFolder: string; recipientEmail: string }
+type Settings = { recipientEmail: string }
 
 const DEFAULTS: Settings = {
-  sourceFolder: 'Plati',
-  destinationFolder: 'ReturnedPlati',
   recipientEmail: 'celaplata@ujp.gov.mk',
 }
 
 export default function SettingsClient({ initialSettings }: { initialSettings: Settings }) {
-  const [sourceFolder, setSourceFolder] = useState(initialSettings.sourceFolder)
-  const [destinationFolder, setDestinationFolder] = useState(initialSettings.destinationFolder)
   const [recipientEmail, setRecipientEmail] = useState(initialSettings.recipientEmail)
   const [saving, setSaving] = useState(false)
 
@@ -29,7 +25,7 @@ export default function SettingsClient({ initialSettings }: { initialSettings: S
       const r = await fetch('/api/settings', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sourceFolder: sourceFolder.trim(), destinationFolder: destinationFolder.trim(), recipientEmail: recipientEmail.trim() }),
+        body: JSON.stringify({ recipientEmail: recipientEmail.trim() }),
       })
       const d = await r.json().catch(() => ({}))
       if (!r.ok) {
@@ -45,8 +41,6 @@ export default function SettingsClient({ initialSettings }: { initialSettings: S
   }
 
   const resetDefaults = () => {
-    setSourceFolder(DEFAULTS.sourceFolder)
-    setDestinationFolder(DEFAULTS.destinationFolder)
     setRecipientEmail(DEFAULTS.recipientEmail)
   }
 
@@ -54,34 +48,16 @@ export default function SettingsClient({ initialSettings }: { initialSettings: S
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl font-display font-bold tracking-tight">Settings</h1>
-        <p className="text-muted-foreground mt-1">Configure folder paths and the recipient email for this workflow.</p>
+        <p className="text-muted-foreground mt-1">Configure the recipient email for this workflow.</p>
       </div>
 
       <Card>
         <CardHeader>
           <CardTitle>Workflow configuration</CardTitle>
-          <CardDescription>Folders are located in Google Drive by name. They will be created if they don&apos;t exist.</CardDescription>
+          <CardDescription>Files are attached in the app and saved to your computer. No cloud folder is used.</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSave} className="space-y-5">
-            <Field
-              id="sourceFolder"
-              label="Source folder (Drive)"
-              help="Files in this folder are sent one-by-one as email attachments. Default: Plati"
-              icon={<FolderOpen className="w-4 h-4" />}
-              value={sourceFolder}
-              onChange={setSourceFolder}
-              placeholder="Plati"
-            />
-            <Field
-              id="destinationFolder"
-              label="Destination folder (Drive)"
-              help="Attachments from received emails are saved here. Default: ReturnedPlati"
-              icon={<FolderDown className="w-4 h-4" />}
-              value={destinationFolder}
-              onChange={setDestinationFolder}
-              placeholder="ReturnedPlati"
-            />
             <Field
               id="recipientEmail"
               label="Recipient / sender email"

@@ -20,25 +20,19 @@ export async function PUT(req: NextRequest) {
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const body = await req.json().catch(() => ({}))
-  const sourceFolder = typeof body?.sourceFolder === 'string' ? body.sourceFolder.trim() : undefined
-  const destinationFolder = typeof body?.destinationFolder === 'string' ? body.destinationFolder.trim() : undefined
   const recipientEmail = typeof body?.recipientEmail === 'string' ? body.recipientEmail.trim() : undefined
 
-  if (sourceFolder === '' || destinationFolder === '' || recipientEmail === '') {
-    return NextResponse.json({ error: 'Fields cannot be empty' }, { status: 400 })
+  if (recipientEmail === '') {
+    return NextResponse.json({ error: 'Recipient email cannot be empty' }, { status: 400 })
   }
 
   const settings = await prisma.settings.upsert({
     where: { userId },
     create: {
       userId,
-      sourceFolder: sourceFolder ?? 'Plati',
-      destinationFolder: destinationFolder ?? 'ReturnedPlati',
       recipientEmail: recipientEmail ?? 'celaplata@ujp.gov.mk',
     },
     update: {
-      ...(sourceFolder !== undefined ? { sourceFolder } : {}),
-      ...(destinationFolder !== undefined ? { destinationFolder } : {}),
       ...(recipientEmail !== undefined ? { recipientEmail } : {}),
     },
   })

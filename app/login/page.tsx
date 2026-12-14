@@ -17,7 +17,7 @@ export default function LoginPage() {
             </div>
           </div>
           <h1 className="text-3xl font-display font-bold tracking-tight">Email File Manager</h1>
-          <p className="text-sm text-muted-foreground mt-1">Sign in to manage your Drive & Gmail workflow.</p>
+          <p className="text-sm text-muted-foreground mt-1">Sign in to manage your Gmail attachment workflow.</p>
         </div>
         <LoginForm />
       </div>

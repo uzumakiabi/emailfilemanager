@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { google } from 'googleapis'
-import { getAuthorizedClient } from '@/lib/google'
+import { resolveProvider } from '@/lib/mail-provider'
 import { getCurrentUserId } from '@/lib/session-helpers'
 
 export const dynamic = 'force-dynamic'
@@ -10,8 +9,10 @@ export async function GET(req: NextRequest) {
   const userId = await getCurrentUserId()
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const { oauth2, error, needsReconnect } = await getAuthorizedClient(userId)
-  if (!oauth2) return NextResponse.json({ error: error ?? 'Auth error', needsReconnect: Boolean(needsReconnect) }, { status: 400 })
+  const { provider, error, needsReconnect } = await resolveProvider(userId)
+  if (!provider) {
+    return NextResponse.json({ error: error ?? 'Auth error', needsReconnect: Boolean(needsReconnect) }, { status: 400 })
+  }
 
   const messageId = req.nextUrl.searchParams.get('messageId')
   const attachmentId = req.nextUrl.searchParams.get('attachmentId')
@@ -22,12 +23,7 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const gmail = google.gmail({ version: 'v1', auth: oauth2 })
-    const attRes = await gmail.users.messages.attachments.get({ userId: 'me', messageId, id: attachmentId })
-    const data = attRes?.data?.data
-    if (!data) return NextResponse.json({ error: 'Empty attachment data' }, { status: 404 })
-
-    const buf = Buffer.from(data.replace(/-/g, '+').replace(/_/g, '/'), 'base64')
+    const buf = await provider.getAttachment(messageId, attachmentId)
     const safeName = filename.replace(/["\r\n]/g, '')
 
     return new NextResponse(new Uint8Array(buf), {

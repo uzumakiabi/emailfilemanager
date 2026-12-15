@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { google } from 'googleapis'
-import { getAuthorizedClient } from '@/lib/google'
+import { resolveProvider } from '@/lib/mail-provider'
 import { getCurrentUserId } from '@/lib/session-helpers'
 import { prisma } from '@/lib/db'
 
@@ -19,61 +18,21 @@ function sleep(ms: number): Promise<void> {
 function isRateLimit(e: any): boolean {
   const status = Number(e?.code ?? e?.response?.status ?? 0)
   const message = String(e?.message ?? '')
-  return status === 429 || /rate limit|too many|quota/i.test(message)
-}
-
-function base64Url(input: Buffer | string): string {
-  const b = Buffer.isBuffer(input) ? input : Buffer.from(input)
-  return b.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
-}
-
-function buildRawEmail(params: { from: string; to: string; fileName: string; mimeType: string; fileContent: Buffer }): string {
-  const { from, to, fileName, mimeType, fileContent } = params
-  const boundary = `__boundary_${Math.random().toString(36).slice(2)}__`
-  const safeName = fileName.replace(/"/g, '')
-  const attachment = fileContent.toString('base64')
-  // Split base64 into 76-char lines per RFC 2045
-  const attachmentFormatted = attachment.replace(/(.{76})/g, '$1\r\n')
-
-  const headers = [
-    `From: ${from}`,
-    `To: ${to}`,
-    'Subject: ',
-    'MIME-Version: 1.0',
-    `Content-Type: multipart/mixed; boundary="${boundary}"`,
-    '',
-  ].join('\r\n')
-
-  const body = [
-    `--${boundary}`,
-    'Content-Type: text/plain; charset=UTF-8',
-    'Content-Transfer-Encoding: 7bit',
-    '',
-    '',
-    `--${boundary}`,
-    `Content-Type: ${mimeType}; name="${safeName}"`,
-    'Content-Transfer-Encoding: base64',
-    `Content-Disposition: attachment; filename="${safeName}"`,
-    '',
-    attachmentFormatted,
-    `--${boundary}--`,
-    '',
-  ].join('\r\n')
-
-  return `${headers}\r\n${body}`
+  return status === 429 || /rate limit|too many|quota|throttl/i.test(message)
 }
 
 export async function POST(req: NextRequest) {
   const userId = await getCurrentUserId()
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const { oauth2, account, error, needsReconnect } = await getAuthorizedClient(userId)
-  if (!oauth2) return NextResponse.json({ error: error ?? 'Auth error', needsReconnect: Boolean(needsReconnect) }, { status: 400 })
+  const { provider, error, needsReconnect } = await resolveProvider(userId)
+  if (!provider) {
+    return NextResponse.json({ error: error ?? 'Auth error', needsReconnect: Boolean(needsReconnect) }, { status: 400 })
+  }
 
   let settings = await prisma.settings.findUnique({ where: { userId } })
   if (!settings) settings = await prisma.settings.create({ data: { userId } })
 
-  const from = account?.googleEmail ?? 'me'
   const recipient = settings.recipientEmail
 
   let form: FormData
@@ -93,8 +52,6 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const gmail = google.gmail({ version: 'v1', auth: oauth2 })
-
     const sendDelayMs = Math.max(0, settings.sendDelayMs ?? DEFAULT_SEND_DELAY_MS)
     const dailyCap = Math.max(1, settings.dailySendCap ?? DEFAULT_DAILY_CAP)
 
@@ -137,18 +94,16 @@ export async function POST(req: NextRequest) {
         }
 
         const content = Buffer.from(await upload.arrayBuffer())
-        const raw = buildRawEmail({
-          from,
-          to: recipient,
-          fileName,
-          mimeType: upload.type || 'application/octet-stream',
-          fileContent: content,
-        })
 
         let attempt = 0
         for (;;) {
           try {
-            await gmail.users.messages.send({ userId: 'me', requestBody: { raw: base64Url(raw) } })
+            await provider.sendFile({
+              to: recipient,
+              filename: fileName,
+              mimeType: upload.type || 'application/octet-stream',
+              content,
+            })
             break
           } catch (sendErr: any) {
             if (isRateLimit(sendErr) && attempt < 3) {
@@ -163,10 +118,16 @@ export async function POST(req: NextRequest) {
         sent += 1
         results.push({ name: fileName, ok: true })
         await prisma.activityLog.create({
-          data: { userId, action: 'SEND_FILE', fileName, recipient, status: 'SUCCESS', message: `Sent to ${recipient}` },
+          data: {
+            userId,
+            action: 'SEND_FILE',
+            fileName,
+            recipient,
+            status: 'SUCCESS',
+            message: `Sent to ${recipient} via ${provider.kind}`,
+          },
         })
 
-        // Space out sends so the provider does not treat the burst as spam.
         if (sendDelayMs > 0) {
           await sleep(sendDelayMs + Math.floor(Math.random() * 1000))
         }
@@ -179,7 +140,17 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    return NextResponse.json({ sent, failed, skipped, total: uploads.length, recipient, dailyCap, sentLast24h, results })
+    return NextResponse.json({
+      sent,
+      failed,
+      skipped,
+      total: uploads.length,
+      recipient,
+      provider: provider.kind,
+      dailyCap,
+      sentLast24h,
+      results,
+    })
   } catch (e: any) {
     await prisma.activityLog.create({
       data: { userId, action: 'ERROR', status: 'FAILED', message: `Send files error: ${e?.message ?? 'unknown'}` },

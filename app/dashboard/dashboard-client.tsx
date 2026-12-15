@@ -15,6 +15,7 @@ import { saveAttachments, supportsSavePicker } from '@/lib/save-files'
 
 type Settings = { recipientEmail: string; sendDelayMs: number; dailySendCap: number }
 type GoogleStatus = { configured: boolean; connected: boolean; googleEmail: string | null; needsReconnect: boolean }
+type MicrosoftStatus = { configured: boolean; connected: boolean; msEmail: string | null; needsReconnect: boolean }
 type ActivityLog = {
   id: string
   action: string
@@ -64,9 +65,10 @@ function makeBatches(files: File[]): File[][] {
   return batches
 }
 
-export default function DashboardClient({ initialSettings, googleStatus: initialStatus }: { initialSettings: Settings; googleStatus: GoogleStatus }) {
+export default function DashboardClient({ initialSettings, googleStatus: initialStatus, microsoftStatus: initialMicrosoftStatus }: { initialSettings: Settings; googleStatus: GoogleStatus; microsoftStatus: MicrosoftStatus }) {
   const [settings] = useState<Settings>(initialSettings)
   const [googleStatus, setGoogleStatus] = useState<GoogleStatus>(initialStatus)
+  const [microsoftStatus, setMicrosoftStatus] = useState<MicrosoftStatus>(initialMicrosoftStatus)
   const [sending, setSending] = useState(false)
   const [checking, setChecking] = useState(false)
   const [connecting, setConnecting] = useState(false)
@@ -87,14 +89,24 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
 
   const refreshStatus = useCallback(async () => {
     try {
-      const r = await fetch('/api/google/status', { cache: 'no-store' })
-      const d = await r.json().catch(() => ({}))
-      if (r.ok) {
+      const [g, m] = await Promise.all([
+        fetch('/api/google/status', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        fetch('/api/microsoft/status', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      ])
+      if (g) {
         setGoogleStatus({
-          configured: Boolean(d?.configured),
-          connected: Boolean(d?.connected),
-          googleEmail: d?.googleEmail ?? null,
-          needsReconnect: Boolean(d?.needsReconnect),
+          configured: Boolean(g?.configured),
+          connected: Boolean(g?.connected),
+          googleEmail: g?.googleEmail ?? null,
+          needsReconnect: Boolean(g?.needsReconnect),
+        })
+      }
+      if (m) {
+        setMicrosoftStatus({
+          configured: Boolean(m?.configured),
+          connected: Boolean(m?.connected),
+          msEmail: m?.msEmail ?? null,
+          needsReconnect: Boolean(m?.needsReconnect),
         })
       }
     } catch {}
@@ -118,6 +130,7 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
   // Handle OAuth redirect feedback
   useEffect(() => {
     const googleParam = searchParams?.get?.('google')
+    const microsoftParam = searchParams?.get?.('microsoft')
     if (googleParam === 'connected') {
       toast.success('Google account connected')
       refreshStatus()
@@ -125,6 +138,14 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
     } else if (googleParam === 'error') {
       const msg = searchParams?.get?.('msg') ?? 'Authorization failed'
       toast.error(`Google connection error: ${msg}`)
+      router.replace('/dashboard')
+    } else if (microsoftParam === 'connected') {
+      toast.success('Microsoft account connected')
+      refreshStatus()
+      router.replace('/dashboard')
+    } else if (microsoftParam === 'error') {
+      const msg = searchParams?.get?.('msg') ?? 'Authorization failed'
+      toast.error(`Microsoft connection error: ${msg}`)
       router.replace('/dashboard')
     }
   }, [searchParams, router, refreshStatus])
@@ -151,6 +172,35 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
       const r = await fetch('/api/google/disconnect', { method: 'POST' })
       if (r.ok) {
         toast.success('Google disconnected')
+        refreshStatus()
+      }
+    } catch {
+      toast.error('Failed to disconnect')
+    }
+  }
+
+  const connectMicrosoft = async () => {
+    setConnecting(true)
+    try {
+      const r = await fetch('/api/microsoft/connect')
+      const d = await r.json().catch(() => ({}))
+      if (!r.ok || !d?.url) {
+        toast.error(d?.error ?? 'Could not start Microsoft sign-in')
+        return
+      }
+      window.location.href = d.url
+    } catch {
+      toast.error('Network error')
+    } finally {
+      setConnecting(false)
+    }
+  }
+
+  const disconnectMicrosoft = async () => {
+    try {
+      const r = await fetch('/api/microsoft/disconnect', { method: 'POST' })
+      if (r.ok) {
+        toast.success('Microsoft disconnected')
         refreshStatus()
       }
     } catch {
@@ -193,8 +243,8 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
   const totalSize = useMemo(() => files.reduce((sum, f) => sum + f.size, 0), [files])
 
   const handleSend = async () => {
-    if (!googleStatus.connected) {
-      toast.error('Connect your Google account first')
+    if (!anyConnected) {
+      toast.error('Connect a Google or Microsoft account first')
       return
     }
     if (files.length === 0) {
@@ -266,8 +316,8 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
   }
 
   const handleCheck = async () => {
-    if (!googleStatus.connected) {
-      toast.error('Connect your Google account first')
+    if (!anyConnected) {
+      toast.error('Connect a Google or Microsoft account first')
       return
     }
     setChecking(true)
@@ -349,6 +399,8 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
   }
 
   const busy = sending || checking
+  const anyConnected = googleStatus.connected || microsoftStatus.connected
+  const anyNeedsReconnect = googleStatus.needsReconnect || microsoftStatus.needsReconnect
 
   return (
     <div className="space-y-6">
@@ -357,19 +409,29 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
         <p className="text-muted-foreground mt-1">Attach files here, mail them, and save the replies straight to your computer.</p>
       </div>
 
-      {googleStatus.needsReconnect && (
-        <div className="rounded-md bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 p-4 flex items-start gap-3">
+      {anyNeedsReconnect && (
+        <div className="rounded-md bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 p-4 flex items-start gap-3 flex-wrap">
           <AlertTriangle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
-          <div className="flex-1">
-            <p className="text-sm font-medium text-red-900 dark:text-red-200">Google access expired</p>
+          <div className="flex-1 min-w-[200px]">
+            <p className="text-sm font-medium text-red-900 dark:text-red-200">Mail access expired</p>
             <p className="text-xs text-red-800 dark:text-red-300 mt-0.5">
-              Google revokes refresh tokens after 7 days while the OAuth app is in Testing mode. Reconnect to continue.
+              The provider revoked the saved authorization. Reconnect to continue sending and checking.
             </p>
           </div>
-          <Button size="sm" onClick={connectGoogle} disabled={connecting}>
-            {connecting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Link2 className="w-4 h-4" />}
-            Reconnect Google
-          </Button>
+          <div className="flex gap-2">
+            {googleStatus.needsReconnect && (
+              <Button size="sm" onClick={connectGoogle} disabled={connecting}>
+                {connecting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Link2 className="w-4 h-4" />}
+                Reconnect Google
+              </Button>
+            )}
+            {microsoftStatus.needsReconnect && (
+              <Button size="sm" onClick={connectMicrosoft} disabled={connecting}>
+                {connecting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Link2 className="w-4 h-4" />}
+                Reconnect Microsoft
+              </Button>
+            )}
+          </div>
         </div>
       )}
 
@@ -418,6 +480,56 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
           <CardContent>
             <div className="rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 p-3 text-sm text-amber-900 dark:text-amber-200">
               Ask an administrator to set <code className="font-mono">GOOGLE_CLIENT_ID</code> and <code className="font-mono">GOOGLE_CLIENT_SECRET</code> in the project environment. Once set, Connect Google will be enabled.
+            </div>
+          </CardContent>
+        )}
+      </Card>
+
+      {/* Microsoft connection card */}
+      <Card>
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between gap-4 flex-wrap">
+            <div className="flex items-center gap-3">
+              <div className={cn('w-10 h-10 rounded-lg flex items-center justify-center', microsoftStatus.connected ? 'bg-emerald-500/10' : 'bg-amber-500/10')}>
+                {microsoftStatus.connected ? <CheckCircle2 className="w-5 h-5 text-emerald-600" /> : <AlertTriangle className="w-5 h-5 text-amber-600" />}
+              </div>
+              <div>
+                <CardTitle className="text-lg">Microsoft account</CardTitle>
+                <CardDescription>
+                  {microsoftStatus.connected ? (
+                    <>Connected as <span className="font-medium text-foreground">{microsoftStatus.msEmail ?? 'Microsoft user'}</span></>
+                  ) : microsoftStatus.configured ? (
+                    'Outlook, Hotmail, Live and Microsoft 365. One click, no app password.'
+                  ) : (
+                    'Microsoft OAuth is not configured on the server yet.'
+                  )}
+                </CardDescription>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              {microsoftStatus.connected ? (
+                <>
+                  <Button variant="outline" size="sm" onClick={connectMicrosoft} disabled={connecting}>
+                    {connecting ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserRoundCog className="w-4 h-4" />}
+                    Switch account
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={disconnectMicrosoft}>
+                    <Unlink className="w-4 h-4" /> Disconnect
+                  </Button>
+                </>
+              ) : (
+                <Button size="sm" onClick={connectMicrosoft} disabled={connecting || !microsoftStatus.configured}>
+                  {connecting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Link2 className="w-4 h-4" />}
+                  Connect Microsoft
+                </Button>
+              )}
+            </div>
+          </div>
+        </CardHeader>
+        {!microsoftStatus.configured && (
+          <CardContent>
+            <div className="rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 p-3 text-sm text-amber-900 dark:text-amber-200">
+              Ask an administrator to set <code className="font-mono">MICROSOFT_CLIENT_ID</code> and <code className="font-mono">MICROSOFT_CLIENT_SECRET</code> in the project environment. Once set, Connect Microsoft will be enabled.
             </div>
           </CardContent>
         )}
@@ -483,7 +595,7 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
           )}
 
           <div className="flex items-center gap-2 flex-wrap">
-            <Button onClick={handleSend} disabled={busy || !googleStatus.connected || files.length === 0}>
+            <Button onClick={handleSend} disabled={busy || !anyConnected || files.length === 0}>
               {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
               {sending ? 'Sending...' : files.length > 0 ? `Send ${files.length} file(s)` : 'Send Files'}
             </Button>
@@ -527,7 +639,7 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
           </div>
         </CardHeader>
         <CardContent className="space-y-3">
-          <Button className="w-full" size="lg" variant="secondary" onClick={handleCheck} disabled={busy || !googleStatus.connected}>
+          <Button className="w-full" size="lg" variant="secondary" onClick={handleCheck} disabled={busy || !anyConnected}>
             {checking ? <Loader2 className="w-4 h-4 animate-spin" /> : <Inbox className="w-4 h-4" />}
             {checking ? 'Checking...' : 'Check for Responses'}
           </Button>

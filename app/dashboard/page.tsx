@@ -2,6 +2,7 @@ import DashboardClient from './dashboard-client'
 import { prisma } from '@/lib/db'
 import { getCurrentUserId } from '@/lib/session-helpers'
 import { googleConfigured } from '@/lib/google'
+import { microsoftConfigured } from '@/lib/microsoft'
 import AppShell from '@/components/app-shell'
 import { redirect } from 'next/navigation'
 
@@ -14,6 +15,7 @@ export default async function DashboardPage() {
   let settings = await prisma.settings.findUnique({ where: { userId } })
   if (!settings) settings = await prisma.settings.create({ data: { userId } })
   const googleAccount = await prisma.googleAccount.findUnique({ where: { userId } })
+  const microsoftAccount = await prisma.microsoftAccount.findUnique({ where: { userId } })
 
   return (
     <AppShell>
@@ -28,6 +30,12 @@ export default async function DashboardPage() {
           connected: Boolean(googleAccount?.refreshToken),
           googleEmail: googleAccount?.googleEmail ?? null,
           needsReconnect: Boolean(googleAccount?.needsReconnect),
+        }}
+        microsoftStatus={{
+          configured: microsoftConfigured(),
+          connected: Boolean(microsoftAccount?.refreshToken),
+          msEmail: microsoftAccount?.msEmail ?? null,
+          needsReconnect: Boolean(microsoftAccount?.needsReconnect),
         }}
       />
     </AppShell>

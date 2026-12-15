@@ -168,6 +168,8 @@ export async function sendGraphMail(
   params: { to: string; filename: string; mimeType: string; content: Buffer },
 ): Promise<void> {
   const { to, filename, mimeType, content } = params
+  const subject = filename.replace(/[\r\n]/g, ' ').slice(0, 200)
+  const bodyText = `Attached file: ${filename}`
 
   if (content.length <= SIMPLE_SEND_LIMIT) {
     const res = await fetch(`${GRAPH}/me/sendMail`, {
@@ -175,8 +177,8 @@ export async function sendGraphMail(
       headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         message: {
-          subject: '',
-          body: { contentType: 'Text', content: '' },
+          subject,
+          body: { contentType: 'Text', content: bodyText },
           toRecipients: [{ emailAddress: { address: to } }],
           attachments: [
             {
@@ -198,8 +200,8 @@ export async function sendGraphMail(
     method: 'POST',
     headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      subject: '',
-      body: { contentType: 'Text', content: '' },
+      subject,
+      body: { contentType: 'Text', content: bodyText },
       toRecipients: [{ emailAddress: { address: to } }],
     }),
   })

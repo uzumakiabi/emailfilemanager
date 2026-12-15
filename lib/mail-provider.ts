@@ -43,11 +43,13 @@ function buildRawEmail(params: { from: string; to: string; fileName: string; mim
   const boundary = `__boundary_${Math.random().toString(36).slice(2)}__`
   const safeName = fileName.replace(/"/g, '')
   const attachment = fileContent.toString('base64').replace(/(.{76})/g, '$1\r\n')
+  const subject = fileName.replace(/[\r\n]/g, ' ').slice(0, 200)
+  const bodyText = `Attached file: ${fileName}`
 
   const headers = [
     `From: ${from}`,
     `To: ${to}`,
-    'Subject: ',
+    `Subject: ${subject}`,
     'MIME-Version: 1.0',
     `Content-Type: multipart/mixed; boundary="${boundary}"`,
     '',
@@ -58,7 +60,7 @@ function buildRawEmail(params: { from: string; to: string; fileName: string; mim
     'Content-Type: text/plain; charset=UTF-8',
     'Content-Transfer-Encoding: 7bit',
     '',
-    '',
+    bodyText,
     `--${boundary}`,
     `Content-Type: ${mimeType}; name="${safeName}"`,
     'Content-Transfer-Encoding: base64',

@@ -1,4 +1,5 @@
 import SignupForm from './signup-form'
+import Link from 'next/link'
 import { Mail, FolderInput } from 'lucide-react'
 
 export const dynamic = 'force-dynamic'
@@ -20,6 +21,17 @@ export default function SignupPage() {
           <p className="text-sm text-muted-foreground mt-1">Join Email File Manager in seconds.</p>
         </div>
         <SignupForm />
+        <p className="mt-6 text-center text-xs text-muted-foreground">
+          By creating an account you agree to our{' '}
+          <Link href="/terms" className="text-primary font-medium hover:underline">
+            Terms of Service
+          </Link>{' '}
+          and{' '}
+          <Link href="/privacy" className="text-primary font-medium hover:underline">
+            Privacy Policy
+          </Link>
+          .
+        </p>
       </div>
     </main>
   )

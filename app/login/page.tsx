@@ -1,4 +1,5 @@
 import LoginForm from './login-form'
+import Link from 'next/link'
 import { Mail, FolderInput } from 'lucide-react'
 
 export const dynamic = 'force-dynamic'
@@ -20,6 +21,17 @@ export default function LoginPage() {
           <p className="text-sm text-muted-foreground mt-1">Sign in to manage your Gmail attachment workflow.</p>
         </div>
         <LoginForm />
+        <p className="mt-6 text-center text-xs text-muted-foreground">
+          By signing in you agree to our{' '}
+          <Link href="/terms" className="text-primary font-medium hover:underline">
+            Terms of Service
+          </Link>{' '}
+          and{' '}
+          <Link href="/privacy" className="text-primary font-medium hover:underline">
+            Privacy Policy
+          </Link>
+          .
+        </p>
       </div>
     </main>
   )

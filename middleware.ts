@@ -5,8 +5,17 @@ import { getToken } from 'next-auth/jwt'
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl
   const isAuthPage = pathname === '/login' || pathname === '/signup'
-  const isPublicAsset = pathname.startsWith('/_next') || pathname.startsWith('/favicon') || pathname.startsWith('/og-') || pathname.startsWith('/api/auth') || pathname.startsWith('/api/signup') || pathname === '/robots.txt' || pathname === '/sitemap.xml'
-  if (isPublicAsset) return NextResponse.next()
+  const isPublicPath =
+    pathname.startsWith('/_next') ||
+    pathname.startsWith('/favicon') ||
+    pathname.startsWith('/og-') ||
+    pathname.startsWith('/api/auth') ||
+    pathname.startsWith('/api/signup') ||
+    pathname === '/robots.txt' ||
+    pathname === '/sitemap.xml' ||
+    pathname === '/privacy' ||
+    pathname === '/terms'
+  if (isPublicPath) return NextResponse.next()
 
   const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET })
 

@@ -1,5 +1,6 @@
 import AppHeader from '@/components/app-header'
 import Link from 'next/link'
+import { BRAND_NAME } from '@/components/brand'
 import { getCurrentUserId } from '@/lib/session-helpers'
 import { redirect } from 'next/navigation'
 import { prisma } from '@/lib/db'
@@ -15,7 +16,7 @@ export default async function AppShell({ children }: { children: React.ReactNode
         {children}
       </div>
       <footer className="mx-auto w-full max-w-[1200px] px-4 sm:px-6 pb-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span>© {new Date().getFullYear()} Email File Manager</span>
+        <span>© {new Date().getFullYear()} {BRAND_NAME}</span>
         <nav className="flex items-center gap-4">
           <Link href="/privacy" className="hover:text-foreground hover:underline">
             Privacy Policy

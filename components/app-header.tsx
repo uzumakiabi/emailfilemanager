@@ -3,8 +3,10 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { signOut } from 'next-auth/react'
-import { Mail, LayoutDashboard, Settings as SettingsIcon, LogOut, FolderSync } from 'lucide-react'
+import { Mail, LayoutDashboard, Settings as SettingsIcon, LogOut } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { ThemeToggle } from '@/components/theme-toggle'
+import { BrandMark, BRAND_NAME } from '@/components/brand'
 import { cn } from '@/lib/utils'
 
 export default function AppHeader({ userEmail, userName }: { userEmail: string; userName: string | null }) {
@@ -17,10 +19,8 @@ export default function AppHeader({ userEmail, userName }: { userEmail: string; 
     <header className="sticky top-0 z-40 w-full bg-white/70 dark:bg-slate-950/70 backdrop-blur-md border-b border-border">
       <div className="mx-auto w-full max-w-[1200px] px-4 sm:px-6 h-16 flex items-center justify-between">
         <Link href="/dashboard" className="flex items-center gap-2 font-display font-semibold text-base tracking-tight">
-          <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
-            <FolderSync className="w-4 h-4 text-primary" />
-          </div>
-          Email File Manager
+          <BrandMark />
+          {BRAND_NAME}
         </Link>
         <nav className="hidden md:flex items-center gap-1">
           {navItems.map((it) => {
@@ -45,6 +45,7 @@ export default function AppHeader({ userEmail, userName }: { userEmail: string; 
             <Mail className="w-4 h-4" />
             <span className="max-w-[180px] truncate">{userName ?? userEmail}</span>
           </div>
+          <ThemeToggle />
           <Button variant="outline" size="sm" onClick={() => signOut({ callbackUrl: '/login' })}>
             <LogOut className="w-4 h-4" />
             <span className="hidden sm:inline">Sign out</span>

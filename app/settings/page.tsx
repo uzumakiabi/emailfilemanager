@@ -3,7 +3,7 @@ import { prisma } from '@/lib/db'
 import { getCurrentUserId } from '@/lib/session-helpers'
 import AppShell from '@/components/app-shell'
 import { redirect } from 'next/navigation'
-
+import { getLocale } from '@/lib/i18n/server'
 export const dynamic = 'force-dynamic'
 
 export default async function SettingsPage() {
@@ -13,9 +13,12 @@ export default async function SettingsPage() {
   let settings = await prisma.settings.findUnique({ where: { userId } })
   if (!settings) settings = await prisma.settings.create({ data: { userId } })
 
+  const locale = getLocale()
+
   return (
     <AppShell>
       <SettingsClient
+        locale={locale}
         initialSettings={{
           recipientEmail: settings.recipientEmail,
           sendDelayMs: settings.sendDelayMs,

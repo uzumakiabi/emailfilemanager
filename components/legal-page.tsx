@@ -2,13 +2,11 @@ import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { BrandMark, BRAND_NAME } from '@/components/brand'
 import { ThemeToggle } from '@/components/theme-toggle'
-import { cn } from '@/lib/utils'
+import { LanguageSwitcher } from '@/components/language-switcher'
 import {
   LEGAL_LOCALES,
   legalHref,
   legalUi,
-  localeLabels,
-  localeShort,
   type LegalDoc,
   type LegalLocale,
 } from '@/lib/legal/locales'
@@ -43,31 +41,13 @@ export function LegalPage({
           </Link>
 
           <div className="flex items-center gap-2">
-            <nav
-              aria-label={ui.language}
-              className="flex items-center gap-0.5 rounded-full border border-border bg-background/60 p-0.5"
-            >
-              {LEGAL_LOCALES.map((l) => {
-                const active = l === locale
-                return (
-                  <Link
-                    key={l}
-                    href={legalHref(doc, l)}
-                    hrefLang={l}
-                    aria-current={active ? 'page' : undefined}
-                    title={localeLabels[l]}
-                    className={cn(
-                      'px-2.5 py-1 rounded-full text-xs font-medium transition-colors duration-fast',
-                      active
-                        ? 'bg-primary text-primary-foreground'
-                        : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
-                    )}
-                  >
-                    {localeShort[l]}
-                  </Link>
-                )
-              })}
-            </nav>
+            <LanguageSwitcher
+              locale={locale}
+              label={ui.language}
+              links={Object.fromEntries(
+                LEGAL_LOCALES.map((l) => [l, legalHref(doc, l)]),
+              ) as Record<LegalLocale, string>}
+            />
 
             <ThemeToggle />
 

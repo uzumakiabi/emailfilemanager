@@ -10,8 +10,10 @@ import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { toast } from 'sonner'
 import { Loader2, UserPlus } from 'lucide-react'
+import { getDictionary, type Dict, type Locale } from '@/lib/i18n'
 
-export default function SignupForm() {
+export default function SignupForm({ locale }: { locale: Locale }) {
+  const dict = getDictionary(locale)
   const router = useRouter()
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -29,19 +31,19 @@ export default function SignupForm() {
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        toast.error(data?.error ?? 'Signup failed')
+        toast.error(data?.error ?? dict.signup.failed)
         return
       }
       const signInRes = await signIn('credentials', { email, password, redirect: false })
       if (signInRes?.ok) {
-        toast.success('Account created')
+        toast.success(dict.signup.created)
         router.replace('/dashboard')
       } else {
-        toast.error('Signed up but could not log in automatically')
+        toast.error(dict.signup.createdNoLogin)
         router.replace('/login')
       }
     } catch {
-      toast.error('Something went wrong')
+      toast.error(dict.common.somethingWentWrong)
     } finally {
       setLoading(false)
     }
@@ -50,31 +52,32 @@ export default function SignupForm() {
   return (
     <Card className="shadow-lg">
       <CardHeader>
-        <CardTitle className="text-xl">Get started</CardTitle>
-        <CardDescription>Create your account to start managing files.</CardDescription>
+        <CardTitle className="text-xl">{dict.signup.cardTitle}</CardTitle>
+        <CardDescription>{dict.signup.cardDescription}</CardDescription>
       </CardHeader>
       <form onSubmit={handleSubmit}>
         <CardContent className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="name">Name</Label>
-            <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" />
+            <Label htmlFor="name">{dict.signup.name}</Label>
+            <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder={dict.signup.namePlaceholder} />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="email">Email</Label>
+            <Label htmlFor="email">{dict.signup.email}</Label>
             <Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="password">Password</Label>
-            <Input id="password" type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 6 characters" />
+            <Label htmlFor="password">{dict.signup.password}</Label>
+            <Input id="password" type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} placeholder={dict.signup.passwordPlaceholder} />
           </div>
         </CardContent>
         <CardFooter className="flex flex-col gap-3">
           <Button type="submit" className="w-full" disabled={loading}>
             {loading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <UserPlus className="w-4 h-4 mr-2" />}
-            Create account
+            {dict.signup.submit}
           </Button>
           <p className="text-sm text-muted-foreground">
-            Already have an account? <Link href="/login" className="text-primary font-medium hover:underline">Sign in</Link>
+            {dict.signup.alreadyHave}{' '}
+            <Link href="/login" className="text-primary font-medium hover:underline">{dict.signup.signIn}</Link>
           </p>
         </CardFooter>
       </form>

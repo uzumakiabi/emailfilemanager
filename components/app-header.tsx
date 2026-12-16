@@ -6,14 +6,25 @@ import { signOut } from 'next-auth/react'
 import { Mail, LayoutDashboard, Settings as SettingsIcon, LogOut } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ThemeToggle } from '@/components/theme-toggle'
+import { LanguageSwitcher } from '@/components/language-switcher'
 import { BrandMark, BRAND_NAME } from '@/components/brand'
 import { cn } from '@/lib/utils'
+import { getDictionary, type Dict, type Locale } from '@/lib/i18n'
 
-export default function AppHeader({ userEmail, userName }: { userEmail: string; userName: string | null }) {
+export default function AppHeader({
+  userEmail,
+  userName,
+  locale,
+}: {
+  userEmail: string
+  userName: string | null
+  locale: Locale
+}) {
+  const dict = getDictionary(locale)
   const pathname = usePathname()
   const navItems = [
-    { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { href: '/settings', label: 'Settings', icon: SettingsIcon },
+    { href: '/dashboard', label: dict.nav.dashboard, icon: LayoutDashboard },
+    { href: '/settings', label: dict.nav.settings, icon: SettingsIcon },
   ]
   return (
     <header className="sticky top-0 z-40 w-full bg-white/70 dark:bg-slate-950/70 backdrop-blur-md border-b border-border">
@@ -41,14 +52,15 @@ export default function AppHeader({ userEmail, userName }: { userEmail: string; 
           })}
         </nav>
         <div className="flex items-center gap-2">
-          <div className="hidden sm:flex items-center gap-2 text-sm text-muted-foreground px-2">
+          <div className="hidden lg:flex items-center gap-2 text-sm text-muted-foreground px-2">
             <Mail className="w-4 h-4" />
             <span className="max-w-[180px] truncate">{userName ?? userEmail}</span>
           </div>
+          <LanguageSwitcher locale={locale} label={dict.common.language} />
           <ThemeToggle />
           <Button variant="outline" size="sm" onClick={() => signOut({ callbackUrl: '/login' })}>
             <LogOut className="w-4 h-4" />
-            <span className="hidden sm:inline">Sign out</span>
+            <span className="hidden sm:inline">{dict.common.signOut}</span>
           </Button>
         </div>
       </div>

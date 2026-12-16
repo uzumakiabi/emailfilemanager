@@ -5,6 +5,7 @@ import { googleConfigured } from '@/lib/google'
 import { microsoftConfigured } from '@/lib/microsoft'
 import AppShell from '@/components/app-shell'
 import { redirect } from 'next/navigation'
+import { getLocale } from '@/lib/i18n/server'
 
 export const dynamic = 'force-dynamic'
 
@@ -17,9 +18,12 @@ export default async function DashboardPage() {
   const googleAccount = await prisma.googleAccount.findUnique({ where: { userId } })
   const microsoftAccount = await prisma.microsoftAccount.findUnique({ where: { userId } })
 
+  const locale = getLocale()
+
   return (
     <AppShell>
       <DashboardClient
+        locale={locale}
         initialSettings={{
           recipientEmail: settings.recipientEmail,
           sendDelayMs: settings.sendDelayMs,

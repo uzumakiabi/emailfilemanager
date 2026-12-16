@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { saveAttachments, supportsSavePicker } from '@/lib/save-files'
+import { getDictionary, type Dict, type Locale } from '@/lib/i18n'
 
 type Settings = { recipientEmail: string; sendDelayMs: number; dailySendCap: number }
 type GoogleStatus = { configured: boolean; connected: boolean; googleEmail: string | null; needsReconnect: boolean }
@@ -65,7 +66,8 @@ function makeBatches(files: File[]): File[][] {
   return batches
 }
 
-export default function DashboardClient({ initialSettings, googleStatus: initialStatus, microsoftStatus: initialMicrosoftStatus }: { initialSettings: Settings; googleStatus: GoogleStatus; microsoftStatus: MicrosoftStatus }) {
+export default function DashboardClient({ initialSettings, googleStatus: initialStatus, microsoftStatus: initialMicrosoftStatus, locale }: { initialSettings: Settings; googleStatus: GoogleStatus; microsoftStatus: MicrosoftStatus; locale: Locale }) {
+  const dict = getDictionary(locale)
   const [settings] = useState<Settings>(initialSettings)
   const [googleStatus, setGoogleStatus] = useState<GoogleStatus>(initialStatus)
   const [microsoftStatus, setMicrosoftStatus] = useState<MicrosoftStatus>(initialMicrosoftStatus)
@@ -132,23 +134,23 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
     const googleParam = searchParams?.get?.('google')
     const microsoftParam = searchParams?.get?.('microsoft')
     if (googleParam === 'connected') {
-      toast.success('Google account connected')
+      toast.success(dict.dashboard.toasts.googleConnected)
       refreshStatus()
       router.replace('/dashboard')
     } else if (googleParam === 'error') {
-      const msg = searchParams?.get?.('msg') ?? 'Authorization failed'
-      toast.error(`Google connection error: ${msg}`)
+      const msg = searchParams?.get?.('msg') ?? dict.dashboard.toasts.authFailed
+      toast.error(dict.dashboard.toasts.googleConnError(msg))
       router.replace('/dashboard')
     } else if (microsoftParam === 'connected') {
-      toast.success('Microsoft account connected')
+      toast.success(dict.dashboard.toasts.microsoftConnected)
       refreshStatus()
       router.replace('/dashboard')
     } else if (microsoftParam === 'error') {
-      const msg = searchParams?.get?.('msg') ?? 'Authorization failed'
-      toast.error(`Microsoft connection error: ${msg}`)
+      const msg = searchParams?.get?.('msg') ?? dict.dashboard.toasts.authFailed
+      toast.error(dict.dashboard.toasts.microsoftConnError(msg))
       router.replace('/dashboard')
     }
-  }, [searchParams, router, refreshStatus])
+  }, [searchParams, router, refreshStatus, dict])
 
   const connectGoogle = async () => {
     setConnecting(true)
@@ -156,12 +158,12 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
       const r = await fetch('/api/google/connect')
       const d = await r.json().catch(() => ({}))
       if (!r.ok || !d?.url) {
-        toast.error(d?.error ?? 'Could not start Google sign-in')
+        toast.error(d?.error ?? dict.dashboard.toasts.couldNotStartGoogle)
         return
       }
       window.location.href = d.url
     } catch {
-      toast.error('Network error')
+      toast.error(dict.common.networkError)
     } finally {
       setConnecting(false)
     }
@@ -171,11 +173,11 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
     try {
       const r = await fetch('/api/google/disconnect', { method: 'POST' })
       if (r.ok) {
-        toast.success('Google disconnected')
+        toast.success(dict.dashboard.toasts.googleDisconnected)
         refreshStatus()
       }
     } catch {
-      toast.error('Failed to disconnect')
+      toast.error(dict.dashboard.toasts.failedToDisconnect)
     }
   }
 
@@ -185,12 +187,12 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
       const r = await fetch('/api/microsoft/connect')
       const d = await r.json().catch(() => ({}))
       if (!r.ok || !d?.url) {
-        toast.error(d?.error ?? 'Could not start Microsoft sign-in')
+        toast.error(d?.error ?? dict.dashboard.toasts.couldNotStartMicrosoft)
         return
       }
       window.location.href = d.url
     } catch {
-      toast.error('Network error')
+      toast.error(dict.common.networkError)
     } finally {
       setConnecting(false)
     }
@@ -200,11 +202,11 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
     try {
       const r = await fetch('/api/microsoft/disconnect', { method: 'POST' })
       if (r.ok) {
-        toast.success('Microsoft disconnected')
+        toast.success(dict.dashboard.toasts.microsoftDisconnected)
         refreshStatus()
       }
     } catch {
-      toast.error('Failed to disconnect')
+      toast.error(dict.dashboard.toasts.failedToDisconnect)
     }
   }
 
@@ -215,7 +217,7 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
 
     const tooBig = list.filter((f) => f.size > MAX_FILE_BYTES)
     if (tooBig.length > 0) {
-      toast.error(`${tooBig.map((f) => f.name).join(', ')} over the ${MAX_FILE_BYTES / 1024 / 1024} MB limit`)
+      toast.error(dict.dashboard.toasts.tooBig(tooBig.map((f) => f.name).join(', '), MAX_FILE_BYTES / 1024 / 1024))
     }
 
     const seen = new Set(files.map((f) => `${f.name}:${f.size}:${f.lastModified}`))
@@ -229,7 +231,7 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
     }
 
     if (merged.length > MAX_FILES) {
-      toast.error(`Maximum ${MAX_FILES} files per send`)
+      toast.error(dict.dashboard.toasts.maxFiles(MAX_FILES))
       setFiles(merged.slice(0, MAX_FILES))
       return
     }
@@ -244,18 +246,18 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
 
   const handleSend = async () => {
     if (!anyConnected) {
-      toast.error('Connect a Google or Microsoft account first')
+      toast.error(dict.dashboard.toasts.connectFirst)
       return
     }
     if (files.length === 0) {
-      toast.error('Choose at least one file')
+      toast.error(dict.dashboard.toasts.chooseAtLeastOne)
       return
     }
 
     const batches = makeBatches(files)
     setSending(true)
     setProgress({ batch: 0, totalBatches: batches.length, sent: 0, failed: 0, total: files.length })
-    setStatusText(`Sending ${files.length} file(s) in ${batches.length} batch(es) to ${settings.recipientEmail}...`)
+    setStatusText(dict.dashboard.toasts.sendingStatus(files.length, batches.length, settings.recipientEmail))
 
     let sent = 0
     let failed = 0
@@ -267,7 +269,7 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
       for (let i = 0; i < batches.length; i += 1) {
         const batch = batches[i]
         setProgress({ batch: i + 1, totalBatches: batches.length, sent, failed, total: files.length })
-        setStatusText(`Sending batch ${i + 1} of ${batches.length} — ${sent + failed} of ${files.length} files done`)
+        setStatusText(dict.dashboard.toasts.sendingBatch(i + 1, batches.length, sent + failed, files.length))
 
         const form = new FormData()
         for (const f of batch) form.append('files', f)
@@ -279,7 +281,7 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
           if (d?.needsReconnect) {
             setGoogleStatus((prev) => ({ ...prev, needsReconnect: true }))
           }
-          aborted = d?.error ?? `Send failed (${r.status})`
+          aborted = d?.error ?? dict.dashboard.toasts.sendFailed(r.status)
           for (const f of batch) failedNames.add(f.name)
           failed += batch.length
           break
@@ -297,17 +299,17 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
 
       if (aborted) {
         toast.error(aborted)
-        setStatusText(`Stopped. Sent ${sent} · Failed ${failed}`)
+        setStatusText(dict.dashboard.toasts.stopped(sent, failed))
       } else if (sent > 0) {
-        toast.success(`Sent ${sent} of ${files.length} file(s)${failed ? `, ${failed} failed` : ''}${skipped ? `, ${skipped} skipped` : ''}`)
-        setStatusText(`Done. Sent ${sent} · Failed ${failed}${skipped ? ` · Skipped ${skipped}` : ''}`)
+        toast.success(dict.dashboard.toasts.sentSummary(sent, files.length, failed, skipped))
+        setStatusText(dict.dashboard.toasts.doneSent(sent, failed, skipped))
       } else {
-        toast.error(`Nothing was sent${failed ? ` (${failed} failed)` : ''}`)
-        setStatusText(`Done. Sent 0 · Failed ${failed}`)
+        toast.error(dict.dashboard.toasts.nothingSent(failed))
+        setStatusText(dict.dashboard.toasts.doneZero(failed))
       }
       refreshLogs()
     } catch (e: any) {
-      toast.error(e?.message ?? 'Network error')
+      toast.error(e?.message ?? dict.common.networkError)
       setStatusText('')
     } finally {
       setSending(false)
@@ -317,30 +319,30 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
 
   const handleCheck = async () => {
     if (!anyConnected) {
-      toast.error('Connect a Google or Microsoft account first')
+      toast.error(dict.dashboard.toasts.connectFirst)
       return
     }
     setChecking(true)
-    setStatusText(`Checking Gmail for new responses from ${settings.recipientEmail}...`)
+    setStatusText(dict.dashboard.toasts.checkingStatus(settings.recipientEmail))
     try {
       const r = await fetch('/api/check-responses', { method: 'POST' })
       const d = await r.json().catch(() => ({}))
       if (!r.ok) {
         if (d?.needsReconnect) setGoogleStatus((prev) => ({ ...prev, needsReconnect: true }))
-        toast.error(d?.error ?? 'Check failed')
+        toast.error(d?.error ?? dict.dashboard.toasts.checkFailed)
         setStatusText('')
         return
       }
 
       const attachments: Attachment[] = Array.isArray(d?.attachments) ? d.attachments : []
       if (attachments.length === 0) {
-        toast.info('No new emails with attachments')
-        setStatusText(`Done. Emails ${d?.messages ?? 0} · No attachments found`)
+        toast.info(dict.dashboard.toasts.noNewEmails)
+        setStatusText(dict.dashboard.toasts.doneEmails(d?.messages ?? 0))
         refreshLogs()
         return
       }
 
-      setStatusText(`Found ${attachments.length} attachment(s). Choose where to save them...`)
+      setStatusText(dict.dashboard.toasts.foundAttachments(attachments.length))
 
       const items = attachments.map((a) => ({
         filename: a.filename,
@@ -373,14 +375,14 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
         }).catch(() => {})
       }
 
-      if (saved > 0) toast.success(`Saved ${saved} file(s) to your computer`)
-      if (cancelled > 0) toast.info(`${cancelled} file(s) not saved (dialog cancelled)`)
-      if (failed > 0) toast.error(`${failed} file(s) could not be saved`)
+      if (saved > 0) toast.success(dict.dashboard.toasts.savedToComputer(saved))
+      if (cancelled > 0) toast.info(dict.dashboard.toasts.notSavedCancelled(cancelled))
+      if (failed > 0) toast.error(dict.dashboard.toasts.couldNotSave(failed))
 
-      setStatusText(`Done. Saved ${saved} · Cancelled ${cancelled} · Failed ${failed}`)
+      setStatusText(dict.dashboard.toasts.doneSaved(saved, cancelled, failed))
       refreshLogs()
     } catch (e: any) {
-      toast.error(e?.message ?? 'Network error')
+      toast.error(e?.message ?? dict.common.networkError)
       setStatusText('')
     } finally {
       setChecking(false)
@@ -388,11 +390,11 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
   }
 
   const clearLogs = async () => {
-    if (!confirm('Clear all activity logs?')) return
+    if (!confirm(dict.dashboard.toasts.clearLogsConfirm)) return
     try {
       const r = await fetch('/api/activity', { method: 'DELETE' })
       if (r.ok) {
-        toast.success('Activity log cleared')
+        toast.success(dict.dashboard.toasts.activityCleared)
         refreshLogs()
       }
     } catch {}
@@ -405,30 +407,30 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-display font-bold tracking-tight">Dashboard</h1>
-        <p className="text-muted-foreground mt-1">Attach files here, mail them, and save the replies straight to your computer.</p>
+        <h1 className="text-3xl font-display font-bold tracking-tight">{dict.dashboard.title}</h1>
+        <p className="text-muted-foreground mt-1">{dict.dashboard.subtitle}</p>
       </div>
 
       {anyNeedsReconnect && (
         <div className="rounded-md bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 p-4 flex items-start gap-3 flex-wrap">
           <AlertTriangle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
           <div className="flex-1 min-w-[200px]">
-            <p className="text-sm font-medium text-red-900 dark:text-red-200">Mail access expired</p>
+            <p className="text-sm font-medium text-red-900 dark:text-red-200">{dict.dashboard.mailAccessExpired}</p>
             <p className="text-xs text-red-800 dark:text-red-300 mt-0.5">
-              The provider revoked the saved authorization. Reconnect to continue sending and checking.
+              {dict.dashboard.mailAccessExpiredBody}
             </p>
           </div>
           <div className="flex gap-2">
             {googleStatus.needsReconnect && (
               <Button size="sm" onClick={connectGoogle} disabled={connecting}>
                 {connecting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Link2 className="w-4 h-4" />}
-                Reconnect Google
+                {dict.dashboard.reconnectGoogle}
               </Button>
             )}
             {microsoftStatus.needsReconnect && (
               <Button size="sm" onClick={connectMicrosoft} disabled={connecting}>
                 {connecting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Link2 className="w-4 h-4" />}
-                Reconnect Microsoft
+                {dict.dashboard.reconnectMicrosoft}
               </Button>
             )}
           </div>
@@ -444,14 +446,14 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
                 {googleStatus.connected ? <CheckCircle2 className="w-5 h-5 text-emerald-600" /> : <AlertTriangle className="w-5 h-5 text-amber-600" />}
               </div>
               <div>
-                <CardTitle className="text-lg">Google account</CardTitle>
+                <CardTitle className="text-lg">{dict.dashboard.googleAccount}</CardTitle>
                 <CardDescription>
                   {googleStatus.connected ? (
-                    <>Connected as <span className="font-medium text-foreground">{googleStatus.googleEmail ?? 'Google user'}</span></>
+                    <>{dict.dashboard.connectedAs} <span className="font-medium text-foreground">{googleStatus.googleEmail ?? dict.dashboard.googleUser}</span></>
                   ) : googleStatus.configured ? (
-                    'Authorize Gmail access to start.'
+                    dict.dashboard.authorizeGmail
                   ) : (
-                    'Google OAuth is not configured on the server yet.'
+                    dict.dashboard.googleNotConfigured
                   )}
                 </CardDescription>
               </div>
@@ -479,7 +481,7 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
         {!googleStatus.configured && (
           <CardContent>
             <div className="rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 p-3 text-sm text-amber-900 dark:text-amber-200">
-              Ask an administrator to set <code className="font-mono">GOOGLE_CLIENT_ID</code> and <code className="font-mono">GOOGLE_CLIENT_SECRET</code> in the project environment. Once set, Connect Google will be enabled.
+              {dict.dashboard.googleAdminHint}
             </div>
           </CardContent>
         )}
@@ -494,14 +496,14 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
                 {microsoftStatus.connected ? <CheckCircle2 className="w-5 h-5 text-emerald-600" /> : <AlertTriangle className="w-5 h-5 text-amber-600" />}
               </div>
               <div>
-                <CardTitle className="text-lg">Microsoft account</CardTitle>
+                <CardTitle className="text-lg">{dict.dashboard.microsoftAccount}</CardTitle>
                 <CardDescription>
                   {microsoftStatus.connected ? (
-                    <>Connected as <span className="font-medium text-foreground">{microsoftStatus.msEmail ?? 'Microsoft user'}</span></>
+                    <>{dict.dashboard.connectedAs} <span className="font-medium text-foreground">{microsoftStatus.msEmail ?? dict.dashboard.microsoftUser}</span></>
                   ) : microsoftStatus.configured ? (
-                    'Outlook, Hotmail, Live and Microsoft 365. One click, no app password.'
+                    dict.dashboard.microsoftDesc
                   ) : (
-                    'Microsoft OAuth is not configured on the server yet.'
+                    dict.dashboard.microsoftNotConfigured
                   )}
                 </CardDescription>
               </div>
@@ -529,7 +531,7 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
         {!microsoftStatus.configured && (
           <CardContent>
             <div className="rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 p-3 text-sm text-amber-900 dark:text-amber-200">
-              Ask an administrator to set <code className="font-mono">MICROSOFT_CLIENT_ID</code> and <code className="font-mono">MICROSOFT_CLIENT_SECRET</code> in the project environment. Once set, Connect Microsoft will be enabled.
+              {dict.dashboard.microsoftAdminHint}
             </div>
           </CardContent>
         )}
@@ -537,9 +539,9 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
 
       {/* Config summary */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <InfoCard icon={<AtSign className="w-5 h-5" />} label="Recipient email" value={settings.recipientEmail} />
-        <InfoCard icon={<Timer className="w-5 h-5" />} label="Delay between emails" value={`${settings.sendDelayMs ?? 2000} ms`} />
-        <InfoCard icon={<Gauge className="w-5 h-5" />} label="Daily send cap" value={`${settings.dailySendCap ?? 400} / 24h`} />
+        <InfoCard icon={<AtSign className="w-5 h-5" />} label={dict.dashboard.recipientEmail} value={settings.recipientEmail} />
+        <InfoCard icon={<Timer className="w-5 h-5" />} label={dict.dashboard.delayBetweenEmails} value={`${settings.sendDelayMs ?? 2000} ms`} />
+        <InfoCard icon={<Gauge className="w-5 h-5" />} label={dict.dashboard.dailySendCap} value={`${settings.dailySendCap ?? 400} / 24h`} />
       </div>
 
       {/* Send */}
@@ -548,8 +550,8 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center"><Send className="w-5 h-5" /></div>
             <div>
-              <CardTitle>Send Files</CardTitle>
-              <CardDescription>Attach files from this computer and send each one to {settings.recipientEmail}.</CardDescription>
+              <CardTitle>{dict.dashboard.sendFiles}</CardTitle>
+              <CardDescription>{dict.dashboard.sendFilesDesc(settings.recipientEmail)}</CardDescription>
             </div>
           </div>
         </CardHeader>
@@ -568,8 +570,8 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
             )}
           >
             <UploadCloud className={cn('w-8 h-8 mx-auto mb-2', dragging ? 'text-primary' : 'text-muted-foreground')} />
-            <p className="text-sm font-medium">Drag &amp; drop files here, or click to choose</p>
-            <p className="text-xs text-muted-foreground mt-1">Up to {MAX_FILES} files, {MAX_FILE_BYTES / 1024 / 1024} MB each</p>
+            <p className="text-sm font-medium">{dict.dashboard.dropzone}</p>
+            <p className="text-xs text-muted-foreground mt-1">{dict.dashboard.dropzoneHint(MAX_FILES, MAX_FILE_BYTES / 1024 / 1024)}</p>
           </div>
           <input
             ref={inputRef}
@@ -586,7 +588,7 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
                   <FileText className="w-4 h-4 text-muted-foreground shrink-0" />
                   <span className="text-sm truncate flex-1" title={f.name}>{f.name}</span>
                   <span className="text-xs text-muted-foreground shrink-0">{formatSize(f.size)}</span>
-                  <Button variant="ghost" size="sm" onClick={() => removeFile(i)} disabled={sending} aria-label={`Remove ${f.name}`}>
+                  <Button variant="ghost" size="sm" onClick={() => removeFile(i)} disabled={sending} aria-label={dict.dashboard.removeFile(f.name)}>
                     <X className="w-4 h-4" />
                   </Button>
                 </li>
@@ -597,15 +599,15 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
           <div className="flex items-center gap-2 flex-wrap">
             <Button onClick={handleSend} disabled={busy || !anyConnected || files.length === 0}>
               {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-              {sending ? 'Sending...' : files.length > 0 ? `Send ${files.length} file(s)` : 'Send Files'}
+              {sending ? dict.dashboard.sending : files.length > 0 ? dict.dashboard.sendCount(files.length) : dict.dashboard.sendFiles}
             </Button>
             {files.length > 0 && (
               <Button variant="outline" onClick={() => setFiles([])} disabled={busy}>
-                <Trash2 className="w-4 h-4" /> Clear
+                <Trash2 className="w-4 h-4" /> {dict.common.clear}
               </Button>
             )}
             {files.length > 0 && (
-              <span className="text-xs text-muted-foreground">{formatSize(totalSize)} total</span>
+              <span className="text-xs text-muted-foreground">{dict.dashboard.total(formatSize(totalSize))}</span>
             )}
           </div>
           {progress && (
@@ -617,12 +619,12 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
                 />
               </div>
               <p className="text-xs text-muted-foreground">
-                Batch {progress.batch} of {progress.totalBatches} · {progress.sent + progress.failed} of {progress.total} files processed
+                {dict.dashboard.batchOf(progress.batch, progress.totalBatches, progress.sent + progress.failed, progress.total)}
               </p>
             </div>
           )}
           <p className="text-xs text-muted-foreground">
-            One email per file, no subject, no body. Sends are spaced {settings.sendDelayMs ?? 2000} ms apart to avoid spam filtering.
+            {dict.dashboard.oneEmailPerFile(settings.sendDelayMs ?? 2000)}
           </p>
         </CardContent>
       </Card>
@@ -633,22 +635,22 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-lg bg-emerald-500/10 text-emerald-600 flex items-center justify-center"><Inbox className="w-5 h-5" /></div>
             <div>
-              <CardTitle>Check for Responses</CardTitle>
-              <CardDescription>Download attachments from new emails sent by {settings.recipientEmail} straight to this computer.</CardDescription>
+              <CardTitle>{dict.dashboard.checkForResponses}</CardTitle>
+              <CardDescription>{dict.dashboard.checkDesc(settings.recipientEmail)}</CardDescription>
             </div>
           </div>
         </CardHeader>
         <CardContent className="space-y-3">
           <Button className="w-full" size="lg" variant="secondary" onClick={handleCheck} disabled={busy || !anyConnected}>
             {checking ? <Loader2 className="w-4 h-4 animate-spin" /> : <Inbox className="w-4 h-4" />}
-            {checking ? 'Checking...' : 'Check for Responses'}
+            {checking ? dict.dashboard.checking : dict.dashboard.checkForResponses}
           </Button>
           <p className="text-xs text-muted-foreground">
-            You will be asked where to save the files. Processed messages are labeled so they won&apos;t be offered again.
+            {dict.dashboard.checkHint}
           </p>
           {!pickerSupported && (
             <div className="rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 p-3 text-xs text-amber-900 dark:text-amber-200">
-              This browser has no save dialog. Files will go to your default Downloads folder. Use Chrome or Edge to choose the location.
+              {dict.dashboard.noSaveDialog}
             </div>
           )}
         </CardContent>
@@ -668,23 +670,23 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-lg bg-slate-500/10 flex items-center justify-center"><Activity className="w-5 h-5" /></div>
               <div>
-                <CardTitle>Activity log</CardTitle>
-                <CardDescription>Last 100 sent and received items</CardDescription>
+                <CardTitle>{dict.dashboard.activityLog}</CardTitle>
+                <CardDescription>{dict.dashboard.last100}</CardDescription>
               </div>
             </div>
             <div className="flex gap-2">
               <Button variant="outline" size="sm" onClick={refreshLogs} disabled={logsLoading}>
                 {logsLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCcw className="w-4 h-4" />}
-                Refresh
+                {dict.common.refresh}
               </Button>
               <Button variant="ghost" size="sm" onClick={clearLogs} disabled={logs.length === 0}>
-                <Trash2 className="w-4 h-4" /> Clear
+                <Trash2 className="w-4 h-4" /> {dict.common.clear}
               </Button>
             </div>
           </div>
         </CardHeader>
         <CardContent>
-          <ActivityList logs={logs} loading={logsLoading} />
+          <ActivityList logs={logs} loading={logsLoading} dict={dict} />
         </CardContent>
       </Card>
     </div>
@@ -707,12 +709,12 @@ function InfoCard({ icon, label, value }: { icon: React.ReactNode; label: string
   )
 }
 
-function ActivityList({ logs, loading }: { logs: ActivityLog[]; loading: boolean }) {
+function ActivityList({ logs, loading, dict }: { logs: ActivityLog[]; loading: boolean; dict: Dict }) {
   if (loading && logs.length === 0) {
-    return <div className="py-8 text-center text-sm text-muted-foreground flex items-center justify-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Loading...</div>
+    return <div className="py-8 text-center text-sm text-muted-foreground flex items-center justify-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> {dict.common.loading}</div>
   }
   if (logs.length === 0) {
-    return <div className="py-10 text-center text-sm text-muted-foreground">No activity yet. Attach files and click "Send Files", or click "Check for Responses" to get started.</div>
+    return <div className="py-10 text-center text-sm text-muted-foreground">{dict.dashboard.noActivity}</div>
   }
   return (
     <ul className="divide-y">
@@ -729,7 +731,7 @@ function ActivityList({ logs, loading }: { logs: ActivityLog[]; loading: boolean
             </div>
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="font-medium text-sm truncate">{log.fileName ?? (isSend ? 'File' : isRecv ? 'Message' : log.action)}</span>
+                <span className="font-medium text-sm truncate">{log.fileName ?? (isSend ? dict.dashboard.file : isRecv ? dict.dashboard.message : log.action)}</span>
                 <Badge variant={ok ? 'default' : 'destructive'} className={ok ? 'bg-emerald-500 hover:bg-emerald-500' : undefined}>
                   {ok ? <CheckCircle2 className="w-3 h-3" /> : <XCircle className="w-3 h-3" />}
                   {log.status}
@@ -739,7 +741,7 @@ function ActivityList({ logs, loading }: { logs: ActivityLog[]; loading: boolean
                 </span>
               </div>
               {log.message && <div className="text-xs text-muted-foreground mt-0.5 truncate">{log.message}</div>}
-              <div className="text-[11px] font-mono text-muted-foreground mt-0.5">{new Date(log.createdAt).toLocaleString()}</div>
+              <div className="text-[11px] font-mono text-muted-foreground mt-0.5">{new Date(log.createdAt).toLocaleString(dict.locale)}</div>
             </div>
           </li>
         )

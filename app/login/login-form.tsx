@@ -10,8 +10,10 @@ import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { toast } from 'sonner'
 import { Loader2, LogIn } from 'lucide-react'
+import { getDictionary, type Dict, type Locale } from '@/lib/i18n'
 
-export default function LoginForm() {
+export default function LoginForm({ locale }: { locale: Locale }) {
+  const dict = getDictionary(locale)
   const router = useRouter()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -23,13 +25,13 @@ export default function LoginForm() {
     try {
       const res = await signIn('credentials', { email, password, redirect: false })
       if (res?.error) {
-        toast.error('Invalid email or password')
+        toast.error(dict.login.invalid)
       } else if (res?.ok) {
-        toast.success('Signed in')
+        toast.success(dict.login.signedIn)
         router.replace('/dashboard')
       }
     } catch {
-      toast.error('Something went wrong')
+      toast.error(dict.common.somethingWentWrong)
     } finally {
       setLoading(false)
     }
@@ -38,27 +40,28 @@ export default function LoginForm() {
   return (
     <Card className="shadow-lg">
       <CardHeader>
-        <CardTitle className="text-xl">Welcome back</CardTitle>
-        <CardDescription>Enter your credentials to access the dashboard.</CardDescription>
+        <CardTitle className="text-xl">{dict.login.cardTitle}</CardTitle>
+        <CardDescription>{dict.login.cardDescription}</CardDescription>
       </CardHeader>
       <form onSubmit={handleSubmit}>
         <CardContent className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="email">Email</Label>
+            <Label htmlFor="email">{dict.login.email}</Label>
             <Input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="password">Password</Label>
+            <Label htmlFor="password">{dict.login.password}</Label>
             <Input id="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" />
           </div>
         </CardContent>
         <CardFooter className="flex flex-col gap-3">
           <Button type="submit" className="w-full" disabled={loading}>
             {loading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <LogIn className="w-4 h-4 mr-2" />}
-            Sign in
+            {dict.login.submit}
           </Button>
           <p className="text-sm text-muted-foreground">
-            Don&apos;t have an account? <Link href="/signup" className="text-primary font-medium hover:underline">Sign up</Link>
+            {dict.login.noAccount}{' '}
+            <Link href="/signup" className="text-primary font-medium hover:underline">{dict.login.signUp}</Link>
           </p>
         </CardFooter>
       </form>

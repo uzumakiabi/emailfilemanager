@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { toast } from 'sonner'
 import { Loader2, Save, AtSign, RotateCcw, Timer, Gauge } from 'lucide-react'
+import { getDictionary, type Dict, type Locale } from '@/lib/i18n'
 
 type Settings = { recipientEmail: string; sendDelayMs: number; dailySendCap: number }
 
@@ -16,7 +17,8 @@ const DEFAULTS: Settings = {
   dailySendCap: 400,
 }
 
-export default function SettingsClient({ initialSettings }: { initialSettings: Settings }) {
+export default function SettingsClient({ initialSettings, locale }: { initialSettings: Settings; locale: Locale }) {
+  const dict = getDictionary(locale)
   const [recipientEmail, setRecipientEmail] = useState(initialSettings.recipientEmail)
   const [sendDelayMs, setSendDelayMs] = useState(String(initialSettings.sendDelayMs ?? DEFAULTS.sendDelayMs))
   const [dailySendCap, setDailySendCap] = useState(String(initialSettings.dailySendCap ?? DEFAULTS.dailySendCap))
@@ -37,12 +39,12 @@ export default function SettingsClient({ initialSettings }: { initialSettings: S
       })
       const d = await r.json().catch(() => ({}))
       if (!r.ok) {
-        toast.error(d?.error ?? 'Failed to save')
+        toast.error(d?.error ?? dict.settings.saveFailed)
         return
       }
-      toast.success('Settings saved')
+      toast.success(dict.settings.saved)
     } catch {
-      toast.error('Network error')
+      toast.error(dict.common.networkError)
     } finally {
       setSaving(false)
     }
@@ -57,21 +59,21 @@ export default function SettingsClient({ initialSettings }: { initialSettings: S
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-display font-bold tracking-tight">Settings</h1>
-        <p className="text-muted-foreground mt-1">Configure the recipient email and how fast files are sent.</p>
+        <h1 className="text-3xl font-display font-bold tracking-tight">{dict.settings.title}</h1>
+        <p className="text-muted-foreground mt-1">{dict.settings.subtitle}</p>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle>Workflow configuration</CardTitle>
-          <CardDescription>Files are attached in the app and saved to your computer. No cloud folder is used.</CardDescription>
+          <CardTitle>{dict.settings.cardTitle}</CardTitle>
+          <CardDescription>{dict.settings.cardDescription}</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSave} className="space-y-5">
             <Field
               id="recipientEmail"
-              label="Recipient / sender email"
-              help="Files are sent to this address, and responses are collected from it."
+              label={dict.settings.recipientLabel}
+              help={dict.settings.recipientHelp}
               icon={<AtSign className="w-4 h-4" />}
               value={recipientEmail}
               onChange={setRecipientEmail}
@@ -81,8 +83,8 @@ export default function SettingsClient({ initialSettings }: { initialSettings: S
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Field
                 id="sendDelayMs"
-                label="Delay between emails (ms)"
-                help="Spacing between sends so the provider does not treat a burst as spam. 2000 is a safe default."
+                label={dict.settings.delayLabel}
+                help={dict.settings.delayHelp}
                 icon={<Timer className="w-4 h-4" />}
                 value={sendDelayMs}
                 onChange={setSendDelayMs}
@@ -91,8 +93,8 @@ export default function SettingsClient({ initialSettings }: { initialSettings: S
               />
               <Field
                 id="dailySendCap"
-                label="Daily send cap"
-                help="Maximum emails in a rolling 24 hours. Gmail free accounts allow 500."
+                label={dict.settings.capLabel}
+                help={dict.settings.capHelp}
                 icon={<Gauge className="w-4 h-4" />}
                 value={dailySendCap}
                 onChange={setDailySendCap}
@@ -103,10 +105,10 @@ export default function SettingsClient({ initialSettings }: { initialSettings: S
             <div className="flex items-center gap-2 pt-2">
               <Button type="submit" disabled={saving}>
                 {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                Save settings
+                {dict.settings.save}
               </Button>
               <Button type="button" variant="outline" onClick={resetDefaults} disabled={saving}>
-                <RotateCcw className="w-4 h-4" /> Reset to defaults
+                <RotateCcw className="w-4 h-4" /> {dict.settings.reset}
               </Button>
             </div>
           </form>

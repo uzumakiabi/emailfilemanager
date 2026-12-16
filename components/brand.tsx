@@ -8,10 +8,10 @@ export function BrandMark({
   size?: 'sm' | 'md'
   className?: string
 }) {
-  const px = size === 'md' ? 40 : 32
+  const px = size === 'md' ? 56 : 32
   return (
     <Image
-      src="/favicon.svg"
+      src="/favicon.png"
       alt=""
       width={px}
       height={px}

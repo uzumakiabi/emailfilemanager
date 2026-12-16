@@ -83,7 +83,9 @@ export const sq: Dict = {
       'Kërkoni nga administratori të vendosë MICROSOFT_CLIENT_ID dhe MICROSOFT_CLIENT_SECRET në mjedisin e projektit. Pasi të vendosen, "Lidh Microsoft" do të aktivizohet.',
     recipientEmail: 'Email i marrësit',
     delayBetweenEmails: 'Vonesa midis email-eve',
-    dailySendCap: 'Kufiri ditor i dërgimeve',
+    remainingToday: 'Mbetur sot',
+    usedToday: (used: number, cap: number) => `${used} nga ${cap} të përdorura në 24 orët e fundit`,
+    limitReached: 'Kufiri ditor u arrit',
     sendFiles: 'Dërgo skedarë',
     sendFilesDesc: (email: string) =>
       `Bashkëngjitni skedarë nga ky kompjuter dhe dërgoni secilin te ${email}.`,
@@ -163,8 +165,6 @@ export const sq: Dict = {
     delayLabel: 'Vonesa midis email-eve (ms)',
     delayHelp:
       'Ndarja midis dërgimeve që ofruesi të mos e trajtojë si spam. 2000 është një vlerë e paracaktuar e sigurt.',
-    capLabel: 'Kufiri ditor i dërgimeve',
-    capHelp: 'Maksimumi i email-eve në 24 orë. Llogaritë falas Gmail lejojnë 500.',
     save: 'Ruaj cilësimet',
     reset: 'Kthe në vlerat e paracaktuara',
     saved: 'Cilësimet u ruajtën',

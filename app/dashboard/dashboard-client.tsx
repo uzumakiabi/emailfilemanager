@@ -15,6 +15,7 @@ import { saveAttachments, supportsSavePicker } from '@/lib/save-files'
 import { getDictionary, type Dict, type Locale } from '@/lib/i18n'
 
 type Settings = { recipientEmail: string; sendDelayMs: number; dailySendCap: number }
+type Usage = { cap: number; used: number; remaining: number }
 type GoogleStatus = { configured: boolean; connected: boolean; googleEmail: string | null; needsReconnect: boolean }
 type MicrosoftStatus = { configured: boolean; connected: boolean; msEmail: string | null; needsReconnect: boolean }
 type ActivityLog = {
@@ -66,9 +67,10 @@ function makeBatches(files: File[]): File[][] {
   return batches
 }
 
-export default function DashboardClient({ initialSettings, googleStatus: initialStatus, microsoftStatus: initialMicrosoftStatus, locale }: { initialSettings: Settings; googleStatus: GoogleStatus; microsoftStatus: MicrosoftStatus; locale: Locale }) {
+export default function DashboardClient({ initialSettings, initialUsage, googleStatus: initialStatus, microsoftStatus: initialMicrosoftStatus, locale }: { initialSettings: Settings; initialUsage: Usage; googleStatus: GoogleStatus; microsoftStatus: MicrosoftStatus; locale: Locale }) {
   const dict = getDictionary(locale)
   const [settings] = useState<Settings>(initialSettings)
+  const [usage, setUsage] = useState<Usage>(initialUsage)
   const [googleStatus, setGoogleStatus] = useState<GoogleStatus>(initialStatus)
   const [microsoftStatus, setMicrosoftStatus] = useState<MicrosoftStatus>(initialMicrosoftStatus)
   const [sending, setSending] = useState(false)
@@ -109,6 +111,20 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
           connected: Boolean(m?.connected),
           msEmail: m?.msEmail ?? null,
           needsReconnect: Boolean(m?.needsReconnect),
+        })
+      }
+    } catch {}
+  }, [])
+
+  const refreshUsage = useCallback(async () => {
+    try {
+      const r = await fetch('/api/usage', { cache: 'no-store' })
+      const d = await r.json().catch(() => null)
+      if (r.ok && d && typeof d.cap === 'number') {
+        setUsage({
+          cap: Number(d.cap),
+          used: Number(d.used ?? 0),
+          remaining: Number(d.remaining ?? 0),
         })
       }
     } catch {}
@@ -308,6 +324,7 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
         setStatusText(dict.dashboard.toasts.doneZero(failed))
       }
       refreshLogs()
+      refreshUsage()
     } catch (e: any) {
       toast.error(e?.message ?? dict.common.networkError)
       setStatusText('')
@@ -396,6 +413,7 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
       if (r.ok) {
         toast.success(dict.dashboard.toasts.activityCleared)
         refreshLogs()
+        refreshUsage()
       }
     } catch {}
   }
@@ -541,7 +559,12 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <InfoCard icon={<AtSign className="w-5 h-5" />} label={dict.dashboard.recipientEmail} value={settings.recipientEmail} />
         <InfoCard icon={<Timer className="w-5 h-5" />} label={dict.dashboard.delayBetweenEmails} value={`${settings.sendDelayMs ?? 2000} ms`} />
-        <InfoCard icon={<Gauge className="w-5 h-5" />} label={dict.dashboard.dailySendCap} value={`${settings.dailySendCap ?? 400} / 24h`} />
+        <InfoCard
+          icon={<Gauge className="w-5 h-5" />}
+          label={dict.dashboard.remainingToday}
+          value={`${usage.remaining} / ${usage.cap}`}
+          hint={usage.remaining <= 0 ? dict.dashboard.limitReached : dict.dashboard.usedToday(usage.used, usage.cap)}
+        />
       </div>
 
       {/* Send */}
@@ -693,7 +716,7 @@ export default function DashboardClient({ initialSettings, googleStatus: initial
   )
 }
 
-function InfoCard({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
+function InfoCard({ icon, label, value, hint }: { icon: React.ReactNode; label: string; value: string; hint?: string }) {
   return (
     <Card>
       <CardContent className="pt-5">
@@ -702,6 +725,7 @@ function InfoCard({ icon, label, value }: { icon: React.ReactNode; label: string
           <div className="min-w-0">
             <div className="text-xs text-muted-foreground">{label}</div>
             <div className="font-medium truncate" title={value}>{value}</div>
+            {hint && <div className="text-xs text-muted-foreground truncate" title={hint}>{hint}</div>}
           </div>
         </div>
       </CardContent>

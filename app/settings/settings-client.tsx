@@ -6,22 +6,20 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { toast } from 'sonner'
-import { Loader2, Save, AtSign, RotateCcw, Timer, Gauge } from 'lucide-react'
+import { Loader2, Save, AtSign, RotateCcw, Timer } from 'lucide-react'
 import { getDictionary, type Dict, type Locale } from '@/lib/i18n'
 
-type Settings = { recipientEmail: string; sendDelayMs: number; dailySendCap: number }
+type Settings = { recipientEmail: string; sendDelayMs: number }
 
 const DEFAULTS: Settings = {
   recipientEmail: 'celaplata@ujp.gov.mk',
   sendDelayMs: 2000,
-  dailySendCap: 400,
 }
 
 export default function SettingsClient({ initialSettings, locale }: { initialSettings: Settings; locale: Locale }) {
   const dict = getDictionary(locale)
   const [recipientEmail, setRecipientEmail] = useState(initialSettings.recipientEmail)
   const [sendDelayMs, setSendDelayMs] = useState(String(initialSettings.sendDelayMs ?? DEFAULTS.sendDelayMs))
-  const [dailySendCap, setDailySendCap] = useState(String(initialSettings.dailySendCap ?? DEFAULTS.dailySendCap))
   const [saving, setSaving] = useState(false)
 
   const handleSave = async (e: React.FormEvent) => {
@@ -34,7 +32,6 @@ export default function SettingsClient({ initialSettings, locale }: { initialSet
         body: JSON.stringify({
           recipientEmail: recipientEmail.trim(),
           sendDelayMs: Number(sendDelayMs),
-          dailySendCap: Number(dailySendCap),
         }),
       })
       const d = await r.json().catch(() => ({}))
@@ -53,7 +50,6 @@ export default function SettingsClient({ initialSettings, locale }: { initialSet
   const resetDefaults = () => {
     setRecipientEmail(DEFAULTS.recipientEmail)
     setSendDelayMs(String(DEFAULTS.sendDelayMs))
-    setDailySendCap(String(DEFAULTS.dailySendCap))
   }
 
   return (
@@ -80,28 +76,16 @@ export default function SettingsClient({ initialSettings, locale }: { initialSet
               placeholder="celaplata@ujp.gov.mk"
               type="email"
             />
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Field
-                id="sendDelayMs"
-                label={dict.settings.delayLabel}
-                help={dict.settings.delayHelp}
-                icon={<Timer className="w-4 h-4" />}
-                value={sendDelayMs}
-                onChange={setSendDelayMs}
-                placeholder="2000"
-                type="number"
-              />
-              <Field
-                id="dailySendCap"
-                label={dict.settings.capLabel}
-                help={dict.settings.capHelp}
-                icon={<Gauge className="w-4 h-4" />}
-                value={dailySendCap}
-                onChange={setDailySendCap}
-                placeholder="400"
-                type="number"
-              />
-            </div>
+            <Field
+              id="sendDelayMs"
+              label={dict.settings.delayLabel}
+              help={dict.settings.delayHelp}
+              icon={<Timer className="w-4 h-4" />}
+              value={sendDelayMs}
+              onChange={setSendDelayMs}
+              placeholder="2000"
+              type="number"
+            />
             <div className="flex items-center gap-2 pt-2">
               <Button type="submit" disabled={saving}>
                 {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}

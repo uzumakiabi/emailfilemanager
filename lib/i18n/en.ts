@@ -81,7 +81,9 @@ export const en = {
       'Ask an administrator to set MICROSOFT_CLIENT_ID and MICROSOFT_CLIENT_SECRET in the project environment. Once set, Connect Microsoft will be enabled.',
     recipientEmail: 'Recipient email',
     delayBetweenEmails: 'Delay between emails',
-    dailySendCap: 'Daily send cap',
+    remainingToday: 'Remaining today',
+    usedToday: (used: number, cap: number) => `${used} of ${cap} used in the last 24h`,
+    limitReached: 'Daily limit reached',
     sendFiles: 'Send Files',
     sendFilesDesc: (email: string) =>
       `Attach files from this computer and send each one to ${email}.`,
@@ -161,8 +163,6 @@ export const en = {
     delayLabel: 'Delay between emails (ms)',
     delayHelp:
       'Spacing between sends so the provider does not treat a burst as spam. 2000 is a safe default.',
-    capLabel: 'Daily send cap',
-    capHelp: 'Maximum emails in a rolling 24 hours. Gmail free accounts allow 500.',
     save: 'Save settings',
     reset: 'Reset to defaults',
     saved: 'Settings saved',

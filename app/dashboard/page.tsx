@@ -20,6 +20,12 @@ export default async function DashboardPage() {
 
   const locale = getLocale()
 
+  const dailyCap = Math.max(1, settings.dailySendCap ?? 400)
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000)
+  const usedToday = await prisma.activityLog.count({
+    where: { userId, action: 'SEND_FILE', status: 'SUCCESS', createdAt: { gte: since } },
+  })
+
   return (
     <AppShell>
       <DashboardClient
@@ -28,6 +34,11 @@ export default async function DashboardPage() {
           recipientEmail: settings.recipientEmail,
           sendDelayMs: settings.sendDelayMs,
           dailySendCap: settings.dailySendCap,
+        }}
+        initialUsage={{
+          cap: dailyCap,
+          used: usedToday,
+          remaining: Math.max(0, dailyCap - usedToday),
         }}
         googleStatus={{
           configured: googleConfigured(),

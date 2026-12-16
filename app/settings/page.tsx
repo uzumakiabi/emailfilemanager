@@ -22,7 +22,6 @@ export default async function SettingsPage() {
         initialSettings={{
           recipientEmail: settings.recipientEmail,
           sendDelayMs: settings.sendDelayMs,
-          dailySendCap: settings.dailySendCap,
         }}
       />
     </AppShell>

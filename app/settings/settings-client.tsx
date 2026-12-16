@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { toast } from 'sonner'
-import { Loader2, Save, AtSign, RotateCcw, Timer } from 'lucide-react'
+import { Loader2, Save, AtSign, RotateCcw, Timer, KeyRound } from 'lucide-react'
 import { getDictionary, type Dict, type Locale } from '@/lib/i18n'
 
 type Settings = { recipientEmail: string; sendDelayMs: number }
@@ -98,7 +98,95 @@ export default function SettingsClient({ initialSettings, locale }: { initialSet
           </form>
         </CardContent>
       </Card>
+
+      <ChangePasswordCard dict={dict} />
     </div>
+  )
+}
+
+function ChangePasswordCard({ dict }: { dict: Dict }) {
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (newPassword.length < 6) {
+      toast.error(dict.password.tooShort)
+      return
+    }
+    if (newPassword !== confirmPassword) {
+      toast.error(dict.password.mismatch)
+      return
+    }
+    setSaving(true)
+    try {
+      const r = await fetch('/api/account/password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ currentPassword, newPassword }),
+      })
+      const d = await r.json().catch(() => ({}))
+      if (!r.ok) {
+        toast.error(d?.error ?? dict.password.changeFailed)
+        return
+      }
+      toast.success(dict.password.changed)
+      setCurrentPassword('')
+      setNewPassword('')
+      setConfirmPassword('')
+    } catch {
+      toast.error(dict.common.networkError)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{dict.password.changeTitle}</CardTitle>
+        <CardDescription>{dict.password.changeDescription}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form onSubmit={submit} className="space-y-5">
+          <Field
+            id="currentPassword"
+            label={dict.password.currentPassword}
+            icon={<KeyRound className="w-4 h-4" />}
+            value={currentPassword}
+            onChange={setCurrentPassword}
+            placeholder="••••••••"
+            type="password"
+          />
+          <Field
+            id="newPassword"
+            label={dict.password.newPassword}
+            icon={<KeyRound className="w-4 h-4" />}
+            value={newPassword}
+            onChange={setNewPassword}
+            placeholder="••••••••"
+            type="password"
+          />
+          <Field
+            id="confirmPassword"
+            label={dict.password.confirmPassword}
+            icon={<KeyRound className="w-4 h-4" />}
+            value={confirmPassword}
+            onChange={setConfirmPassword}
+            placeholder="••••••••"
+            type="password"
+          />
+          <div className="pt-2">
+            <Button type="submit" disabled={saving}>
+              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <KeyRound className="w-4 h-4" />}
+              {dict.password.changeSubmit}
+            </Button>
+          </div>
+        </form>
+      </CardContent>
+    </Card>
   )
 }
 

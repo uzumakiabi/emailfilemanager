@@ -50,7 +50,12 @@ export default function LoginForm({ locale }: { locale: Locale }) {
             <Input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="password">{dict.login.password}</Label>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="password">{dict.login.password}</Label>
+              <Link href="/forgot-password" className="text-xs text-primary font-medium hover:underline">
+                {dict.login.forgot}
+              </Link>
+            </div>
             <Input id="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" />
           </div>
         </CardContent>

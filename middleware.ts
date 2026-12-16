@@ -16,7 +16,9 @@ export async function middleware(req: NextRequest) {
     pathname === '/privacy' ||
     pathname.startsWith('/privacy/') ||
     pathname === '/terms' ||
-    pathname.startsWith('/terms/')
+    pathname.startsWith('/terms/') ||
+    pathname === '/forgot-password' ||
+    pathname === '/reset-password'
   if (isPublicPath) return NextResponse.next()
 
   const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET })

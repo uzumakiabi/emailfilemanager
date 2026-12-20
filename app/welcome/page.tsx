@@ -32,7 +32,7 @@ export default async function WelcomePage() {
       <WelcomeWizard
         locale={locale}
         initialRecipient={settings?.recipientEmail ?? 'celaplata@ujp.gov.mk'}
-        trialDays={access.status === 'active' ? access.daysLeft : access.daysLeft}
+        trialDays={access.daysLeft}
         google={{
           configured: googleConfigured(),
           connected: Boolean(googleAccount?.refreshToken),

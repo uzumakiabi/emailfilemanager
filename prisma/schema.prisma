@@ -13,6 +13,11 @@ model User {
   email         String    @unique
   name          String?
   password      String
+  trialEndsAt   DateTime?
+  subscriptionStatus String @default("trialing")
+  subscriptionPaidUntil DateTime?
+  onboardingCompletedAt DateTime?
+  isAdmin       Boolean   @default(false)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -21,6 +26,37 @@ model User {
   microsoftAccount MicrosoftAccount?
   activityLogs  ActivityLog[]
   passwordResetTokens PasswordResetToken[]
+  paymentRequests PaymentRequest[]
+}
+
+model PaymentRequest {
+  id          String    @id @default(cuid())
+  userId      String
+  amount      Int
+  reference   String
+  note        String?   @db.Text
+  status      String    @default("pending")
+  reviewedAt  DateTime?
+  reviewedBy  String?
+  createdAt   DateTime  @default(now())
+
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([status])
+}
+
+model ContactMessage {
+  id        String    @id @default(cuid())
+  name      String
+  email     String
+  subject   String
+  message   String    @db.Text
+  ipHash    String?
+  handled   Boolean   @default(false)
+  createdAt DateTime  @default(now())
+
+  @@index([createdAt])
 }
 
 model PasswordResetToken {

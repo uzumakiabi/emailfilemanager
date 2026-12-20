@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { resolveProvider } from '@/lib/mail-provider'
 import { getCurrentUserId } from '@/lib/session-helpers'
+import { accessDenied } from '@/lib/access'
 import { prisma } from '@/lib/db'
 
 export const dynamic = 'force-dynamic'
@@ -24,6 +25,9 @@ function isRateLimit(e: any): boolean {
 export async function POST(req: NextRequest) {
   const userId = await getCurrentUserId()
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (await accessDenied(userId)) {
+    return NextResponse.json({ error: 'Subscription required' }, { status: 402 })
+  }
 
   const { provider, error, needsReconnect } = await resolveProvider(userId)
   if (!provider) {

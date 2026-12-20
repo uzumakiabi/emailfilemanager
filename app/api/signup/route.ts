@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import bcrypt from 'bcryptjs'
 import { prisma } from '@/lib/db'
+import { TRIAL_DAYS } from '@/lib/access'
 
 export const dynamic = 'force-dynamic'
 
@@ -24,11 +25,14 @@ export async function POST(req: NextRequest) {
     }
 
     const hashed = await bcrypt.hash(password, 10)
+    const trialEndsAt = new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000)
     const user = await prisma.user.create({
       data: {
         email,
         password: hashed,
         name,
+        trialEndsAt,
+        subscriptionStatus: 'trialing',
         settings: { create: {} },
       },
     })

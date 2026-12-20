@@ -1,12 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { getCurrentUserId } from '@/lib/session-helpers'
+import { accessDenied } from '@/lib/access'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET() {
   const userId = await getCurrentUserId()
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (await accessDenied(userId)) {
+    return NextResponse.json({ error: 'Subscription required' }, { status: 402 })
+  }
 
   let settings = await prisma.settings.findUnique({ where: { userId } })
   if (!settings) {
@@ -18,6 +22,9 @@ export async function GET() {
 export async function PUT(req: NextRequest) {
   const userId = await getCurrentUserId()
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (await accessDenied(userId)) {
+    return NextResponse.json({ error: 'Subscription required' }, { status: 402 })
+  }
 
   const body = await req.json().catch(() => ({}))
   const recipientEmail = typeof body?.recipientEmail === 'string' ? body.recipientEmail.trim() : undefined

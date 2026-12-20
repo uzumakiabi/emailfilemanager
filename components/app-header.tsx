@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { signOut } from 'next-auth/react'
-import { Mail, LayoutDashboard, Settings as SettingsIcon, LogOut } from 'lucide-react'
+import { Mail, LayoutDashboard, Settings as SettingsIcon, LogOut, BookOpen, CreditCard, ShieldCheck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { LanguageSwitcher } from '@/components/language-switcher'
@@ -15,16 +15,21 @@ export default function AppHeader({
   userEmail,
   userName,
   locale,
+  isAdmin = false,
 }: {
   userEmail: string
   userName: string | null
   locale: Locale
+  isAdmin?: boolean
 }) {
   const dict = getDictionary(locale)
   const pathname = usePathname()
   const navItems = [
     { href: '/dashboard', label: dict.nav.dashboard, icon: LayoutDashboard },
     { href: '/settings', label: dict.nav.settings, icon: SettingsIcon },
+    { href: '/guide', label: dict.nav.guide, icon: BookOpen },
+    { href: '/billing', label: dict.nav.billing, icon: CreditCard },
+    ...(isAdmin ? [{ href: '/admin', label: dict.nav.admin, icon: ShieldCheck }] : []),
   ]
   return (
     <header className="sticky top-0 z-40 w-full bg-white/70 dark:bg-slate-950/70 backdrop-blur-md border-b border-border">

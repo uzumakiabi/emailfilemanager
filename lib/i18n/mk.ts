@@ -1,4 +1,5 @@
 import type { Dict } from './en'
+import { featuresMk } from './features/mk'
 
 export const mk: Dict = {
   locale: 'mk-MK',
@@ -12,10 +13,20 @@ export const mk: Dict = {
     refresh: 'Освежи',
     networkError: 'Мрежна грешка',
     somethingWentWrong: 'Нешто тргна наопаку',
+    save: 'Зачувај',
+    cancel: 'Откажи',
+    close: 'Затвори',
+    back: 'Назад',
+    copy: 'Копирај',
+    copied: 'Копирано',
   },
   nav: {
     dashboard: 'Контролна табла',
     settings: 'Поставки',
+    guide: 'Упатство',
+    contact: 'Контакт',
+    billing: 'Претплата',
+    admin: 'Админ',
   },
   login: {
     heading: 'Prati Plati',
@@ -202,4 +213,5 @@ export const mk: Dict = {
     saved: 'Поставките се зачувани',
     saveFailed: 'Зачувувањето не успеа',
   },
+  ...featuresMk,
 }

@@ -17,6 +17,9 @@ export async function middleware(req: NextRequest) {
     pathname.startsWith('/privacy/') ||
     pathname === '/terms' ||
     pathname.startsWith('/terms/') ||
+    pathname === '/guide' ||
+    pathname === '/contact' ||
+    pathname.startsWith('/api/contact') ||
     pathname === '/forgot-password' ||
     pathname === '/reset-password'
   if (isPublicPath) return NextResponse.next()

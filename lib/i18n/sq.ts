@@ -1,4 +1,5 @@
 import type { Dict } from './en'
+import { featuresSq } from './features/sq'
 
 export const sq: Dict = {
   locale: 'sq-AL',
@@ -12,10 +13,20 @@ export const sq: Dict = {
     refresh: 'Rifresko',
     networkError: 'Gabim rrjeti',
     somethingWentWrong: 'Diçka shkoi keq',
+    save: 'Ruaj',
+    cancel: 'Anulo',
+    close: 'Mbyll',
+    back: 'Kthehu',
+    copy: 'Kopjo',
+    copied: 'U kopjua',
   },
   nav: {
     dashboard: 'Paneli',
     settings: 'Cilësimet',
+    guide: 'Udhëzues',
+    contact: 'Kontakt',
+    billing: 'Abonimi',
+    admin: 'Admin',
   },
   login: {
     heading: 'Prati Plati',
@@ -202,4 +213,5 @@ export const sq: Dict = {
     saved: 'Cilësimet u ruajtën',
     saveFailed: 'Ruajtja dështoi',
   },
+  ...featuresSq,
 }

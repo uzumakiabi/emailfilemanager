@@ -1,3 +1,5 @@
+import { featuresEn } from './features/en'
+
 export const en = {
   locale: 'en-US',
   common: {
@@ -10,10 +12,20 @@ export const en = {
     refresh: 'Refresh',
     networkError: 'Network error',
     somethingWentWrong: 'Something went wrong',
+    save: 'Save',
+    cancel: 'Cancel',
+    close: 'Close',
+    back: 'Back',
+    copy: 'Copy',
+    copied: 'Copied',
   },
   nav: {
     dashboard: 'Dashboard',
     settings: 'Settings',
+    guide: 'Guide',
+    contact: 'Contact',
+    billing: 'Subscription',
+    admin: 'Admin',
   },
   login: {
     heading: 'Prati Plati',
@@ -200,6 +212,7 @@ export const en = {
     saved: 'Settings saved',
     saveFailed: 'Failed to save',
   },
+  ...featuresEn,
 }
 
 export type Dict = typeof en

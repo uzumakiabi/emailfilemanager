@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
@@ -67,8 +68,9 @@ function makeBatches(files: File[]): File[][] {
   return batches
 }
 
-export default function DashboardClient({ initialSettings, initialUsage, googleStatus: initialStatus, microsoftStatus: initialMicrosoftStatus, locale }: { initialSettings: Settings; initialUsage: Usage; googleStatus: GoogleStatus; microsoftStatus: MicrosoftStatus; locale: Locale }) {
+export default function DashboardClient({ initialSettings, initialUsage, googleStatus: initialStatus, microsoftStatus: initialMicrosoftStatus, locale, access }: { initialSettings: Settings; initialUsage: Usage; googleStatus: GoogleStatus; microsoftStatus: MicrosoftStatus; locale: Locale; access: { status: 'trialing' | 'active' | 'expired'; daysLeft: number } }) {
   const dict = getDictionary(locale)
+  const [providerDialogOpen, setProviderDialogOpen] = useState(false)
   const [settings] = useState<Settings>(initialSettings)
   const [usage, setUsage] = useState<Usage>(initialUsage)
   const [googleStatus, setGoogleStatus] = useState<GoogleStatus>(initialStatus)
@@ -422,12 +424,41 @@ export default function DashboardClient({ initialSettings, initialUsage, googleS
   const anyConnected = googleStatus.connected || microsoftStatus.connected
   const anyNeedsReconnect = googleStatus.needsReconnect || microsoftStatus.needsReconnect
 
+  const disconnectCurrent = async () => {
+    if (!confirm(dict.mailbox.disconnectConfirm)) return
+    if (googleStatus.connected) await disconnectGoogle()
+    else if (microsoftStatus.connected) await disconnectMicrosoft()
+  }
+
+  const switchProvider = async () => {
+    if (!confirm(dict.mailbox.switchConfirm)) return
+    if (googleStatus.connected) {
+      await disconnectGoogle()
+      await connectMicrosoft()
+    } else if (microsoftStatus.connected) {
+      await disconnectMicrosoft()
+      await connectGoogle()
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl font-display font-bold tracking-tight">{dict.dashboard.title}</h1>
         <p className="text-muted-foreground mt-1">{dict.dashboard.subtitle}</p>
       </div>
+
+      {access.status === 'trialing' && access.daysLeft <= 7 && (
+        <div className="rounded-md bg-primary/5 border border-primary/20 p-4 flex items-start gap-3 flex-wrap">
+          <Timer className="w-5 h-5 text-primary shrink-0 mt-0.5" />
+          <div className="flex-1 min-w-[200px]">
+            <p className="text-sm font-medium">{dict.access.trialEnding(access.daysLeft)}</p>
+          </div>
+          <Button size="sm" asChild>
+            <a href="/billing">{dict.access.manage}</a>
+          </Button>
+        </div>
+      )}
 
       {anyNeedsReconnect && (
         <div className="rounded-md bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 p-4 flex items-start gap-3 flex-wrap">
@@ -455,105 +486,106 @@ export default function DashboardClient({ initialSettings, initialUsage, googleS
         </div>
       )}
 
-      {/* Google connection card */}
+      {/* Mailbox connection */}
       <Card>
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between gap-4 flex-wrap">
             <div className="flex items-center gap-3">
-              <div className={cn('w-10 h-10 rounded-lg flex items-center justify-center', googleStatus.connected ? 'bg-emerald-500/10' : 'bg-amber-500/10')}>
-                {googleStatus.connected ? <CheckCircle2 className="w-5 h-5 text-emerald-600" /> : <AlertTriangle className="w-5 h-5 text-amber-600" />}
+              <div className={cn('w-10 h-10 rounded-lg flex items-center justify-center', anyConnected ? 'bg-emerald-500/10' : 'bg-amber-500/10')}>
+                {anyConnected ? <CheckCircle2 className="w-5 h-5 text-emerald-600" /> : <AlertTriangle className="w-5 h-5 text-amber-600" />}
               </div>
               <div>
-                <CardTitle className="text-lg">{dict.dashboard.googleAccount}</CardTitle>
+                <CardTitle className="text-lg">{dict.mailbox.title}</CardTitle>
                 <CardDescription>
-                  {googleStatus.connected ? (
-                    <>{dict.dashboard.connectedAs} <span className="font-medium text-foreground">{googleStatus.googleEmail ?? dict.dashboard.googleUser}</span></>
-                  ) : googleStatus.configured ? (
-                    dict.dashboard.authorizeGmail
+                  {anyConnected ? (
+                    <>
+                      {dict.dashboard.connectedAs}{' '}
+                      <span className="font-medium text-foreground">
+                        {(googleStatus.connected ? googleStatus.googleEmail : microsoftStatus.msEmail) ?? dict.dashboard.googleUser}
+                      </span>{' '}
+                      · {googleStatus.connected ? dict.mailbox.google : dict.mailbox.microsoft}
+                    </>
                   ) : (
-                    dict.dashboard.googleNotConfigured
+                    dict.mailbox.noneDesc
                   )}
                 </CardDescription>
               </div>
             </div>
             <div className="flex items-center gap-2">
-              {googleStatus.connected ? (
+              {anyConnected ? (
                 <>
-                  <Button variant="outline" size="sm" onClick={connectGoogle} disabled={connecting}>
+                  <Button variant="outline" size="sm" onClick={switchProvider} disabled={connecting}>
                     {connecting ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserRoundCog className="w-4 h-4" />}
-                    Switch account
+                    {dict.mailbox.switchTo(googleStatus.connected ? dict.mailbox.microsoft : dict.mailbox.google)}
                   </Button>
-                  <Button variant="outline" size="sm" onClick={disconnectGoogle}>
-                    <Unlink className="w-4 h-4" /> Disconnect
+                  <Button variant="outline" size="sm" onClick={disconnectCurrent} disabled={connecting}>
+                    <Unlink className="w-4 h-4" /> {dict.dashboard.disconnect}
                   </Button>
                 </>
               ) : (
-                <Button size="sm" onClick={connectGoogle} disabled={connecting || !googleStatus.configured}>
-                  {connecting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Link2 className="w-4 h-4" />}
-                  Connect Google
+                <Button size="sm" onClick={() => setProviderDialogOpen(true)} disabled={connecting}>
+                  <Link2 className="w-4 h-4" /> {dict.mailbox.connect}
                 </Button>
               )}
             </div>
           </div>
         </CardHeader>
-        {!googleStatus.configured && (
-          <CardContent>
-            <div className="rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 p-3 text-sm text-amber-900 dark:text-amber-200">
-              {dict.dashboard.googleAdminHint}
-            </div>
+        {(!googleStatus.configured || !microsoftStatus.configured) && (
+          <CardContent className="space-y-2">
+            {!googleStatus.configured && (
+              <div className="rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 p-3 text-sm text-amber-900 dark:text-amber-200">
+                {dict.dashboard.googleAdminHint}
+              </div>
+            )}
+            {!microsoftStatus.configured && (
+              <div className="rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 p-3 text-sm text-amber-900 dark:text-amber-200">
+                {dict.dashboard.microsoftAdminHint}
+              </div>
+            )}
           </CardContent>
         )}
       </Card>
 
-      {/* Microsoft connection card */}
-      <Card>
-        <CardHeader className="pb-3">
-          <div className="flex items-center justify-between gap-4 flex-wrap">
-            <div className="flex items-center gap-3">
-              <div className={cn('w-10 h-10 rounded-lg flex items-center justify-center', microsoftStatus.connected ? 'bg-emerald-500/10' : 'bg-amber-500/10')}>
-                {microsoftStatus.connected ? <CheckCircle2 className="w-5 h-5 text-emerald-600" /> : <AlertTriangle className="w-5 h-5 text-amber-600" />}
-              </div>
-              <div>
-                <CardTitle className="text-lg">{dict.dashboard.microsoftAccount}</CardTitle>
-                <CardDescription>
-                  {microsoftStatus.connected ? (
-                    <>{dict.dashboard.connectedAs} <span className="font-medium text-foreground">{microsoftStatus.msEmail ?? dict.dashboard.microsoftUser}</span></>
-                  ) : microsoftStatus.configured ? (
-                    dict.dashboard.microsoftDesc
-                  ) : (
-                    dict.dashboard.microsoftNotConfigured
-                  )}
-                </CardDescription>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              {microsoftStatus.connected ? (
-                <>
-                  <Button variant="outline" size="sm" onClick={connectMicrosoft} disabled={connecting}>
-                    {connecting ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserRoundCog className="w-4 h-4" />}
-                    Switch account
-                  </Button>
-                  <Button variant="outline" size="sm" onClick={disconnectMicrosoft}>
-                    <Unlink className="w-4 h-4" /> Disconnect
-                  </Button>
-                </>
-              ) : (
-                <Button size="sm" onClick={connectMicrosoft} disabled={connecting || !microsoftStatus.configured}>
-                  {connecting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Link2 className="w-4 h-4" />}
-                  Connect Microsoft
-                </Button>
+      <Dialog open={providerDialogOpen} onOpenChange={setProviderDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{dict.mailbox.chooseProvider}</DialogTitle>
+            <DialogDescription>{dict.mailbox.chooseProviderDesc}</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-3">
+            <button
+              type="button"
+              disabled={!googleStatus.configured || connecting}
+              onClick={() => {
+                setProviderDialogOpen(false)
+                connectGoogle()
+              }}
+              className={cn(
+                'rounded-lg border p-4 text-left transition-colors',
+                googleStatus.configured ? 'border-border hover:border-primary/50 hover:bg-accent' : 'opacity-50 cursor-not-allowed',
               )}
-            </div>
+            >
+              <span className="block text-sm font-medium">{dict.mailbox.google}</span>
+              <span className="mt-1 block text-xs text-muted-foreground">{dict.mailbox.googleDesc}</span>
+            </button>
+            <button
+              type="button"
+              disabled={!microsoftStatus.configured || connecting}
+              onClick={() => {
+                setProviderDialogOpen(false)
+                connectMicrosoft()
+              }}
+              className={cn(
+                'rounded-lg border p-4 text-left transition-colors',
+                microsoftStatus.configured ? 'border-border hover:border-primary/50 hover:bg-accent' : 'opacity-50 cursor-not-allowed',
+              )}
+            >
+              <span className="block text-sm font-medium">{dict.mailbox.microsoft}</span>
+              <span className="mt-1 block text-xs text-muted-foreground">{dict.mailbox.microsoftDesc}</span>
+            </button>
           </div>
-        </CardHeader>
-        {!microsoftStatus.configured && (
-          <CardContent>
-            <div className="rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 p-3 text-sm text-amber-900 dark:text-amber-200">
-              {dict.dashboard.microsoftAdminHint}
-            </div>
-          </CardContent>
-        )}
-      </Card>
+        </DialogContent>
+      </Dialog>
 
       {/* Config summary */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

@@ -7,6 +7,7 @@
     "start": "next start",
     "lint": "next lint",
     "backfill:trial": "tsx --require dotenv/config scripts/backfill-trial.ts",
+    "make:admin": "tsx --require dotenv/config scripts/make-admin.ts",
     "postinstall": "prisma generate"
   },
   "prisma": {

@@ -55,6 +55,7 @@ export default async function AdminPage() {
         createdAt: true,
         trialEndsAt: true,
         subscriptionPaidUntil: true,
+        isAdmin: true,
       },
     }),
   ])

@@ -34,9 +34,9 @@ export default function AppHeader({
   return (
     <header className="sticky top-0 z-40 w-full bg-white/70 dark:bg-slate-950/70 backdrop-blur-md border-b border-border">
       <div className="mx-auto w-full max-w-[1200px] px-4 sm:px-6 h-16 flex items-center justify-between">
-        <Link href="/dashboard" className="flex items-center gap-2 font-display font-semibold text-base tracking-tight">
+        <Link href="/dashboard" className="flex min-w-0 items-center gap-2 font-display font-semibold text-base tracking-tight">
           <BrandMark />
-          {BRAND_NAME}
+          <span className="hidden truncate min-[380px]:inline">{BRAND_NAME}</span>
         </Link>
         <nav className="hidden md:flex items-center gap-1">
           {navItems.map((it) => {
@@ -56,7 +56,7 @@ export default function AppHeader({
             )
           })}
         </nav>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <div className="hidden lg:flex items-center gap-2 text-sm text-muted-foreground px-2">
             <Mail className="w-4 h-4" />
             <span className="max-w-[180px] truncate">{userName ?? userEmail}</span>
@@ -69,7 +69,7 @@ export default function AppHeader({
           </Button>
         </div>
       </div>
-      <nav className="md:hidden mx-auto w-full max-w-[1200px] px-4 pb-2 flex items-center gap-1">
+      <nav className="md:hidden mx-auto w-full max-w-[1200px] px-4 pb-2 flex items-center gap-1 overflow-x-auto scrollbar-none">
         {navItems.map((it) => {
           const active = pathname === it.href
           return (
@@ -77,7 +77,7 @@ export default function AppHeader({
               key={it.href}
               href={it.href}
               className={cn(
-                'inline-flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium transition-colors',
+                'inline-flex shrink-0 items-center gap-2 whitespace-nowrap px-3 py-2 rounded-md text-sm font-medium transition-colors',
                 active ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
               )}
             >

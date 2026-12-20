@@ -721,15 +721,15 @@ export default function DashboardClient({ initialSettings, initialUsage, googleS
       {/* Activity log */}
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-slate-500/10 flex items-center justify-center"><Activity className="w-5 h-5" /></div>
-              <div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="w-10 h-10 rounded-lg bg-slate-500/10 flex items-center justify-center shrink-0"><Activity className="w-5 h-5" /></div>
+              <div className="min-w-0">
                 <CardTitle>{dict.dashboard.activityLog}</CardTitle>
                 <CardDescription>{dict.dashboard.last100}</CardDescription>
               </div>
             </div>
-            <div className="flex gap-2">
+            <div className="flex shrink-0 gap-2">
               <Button variant="outline" size="sm" onClick={refreshLogs} disabled={logsLoading}>
                 {logsLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCcw className="w-4 h-4" />}
                 {dict.common.refresh}
